@@ -17,7 +17,7 @@ def setup(monkeypatch):
 def test_selected_files_only_and_no_export_writes(setup):
     _, calls = setup
     r = ee.estimate("run", "r", include_images=False, include_model=True, model_package_arn="arn:1")
-    assert calls == ["model.pt"]
+    assert set(calls) == {"model.pt"}  # Review may recheck a sampled source.
     assert r["source_bytes"] == r["model_bytes"] == 5000
     assert r["files"] == 1 and r["unknown_files"] == 0
     assert r["recommended_bytes"] > r["estimated_bytes"] > 5000
@@ -84,3 +84,28 @@ def test_missing_checkpoint_is_identified_as_model(setup, monkeypatch):
     result = ee.estimate('run', 'r', include_model=True, include_images=False)
     assert result['missing_files'] == 1
     assert result['unavailable_files'][0]['role'] == 'model'
+
+
+def test_review_total_uses_selected_compression_and_reports_difference(setup, monkeypatch):
+    import io
+    contents = {'a': b'a' * 1000, 'l': b'0 .5 .5 .1 .1\n' * 50}
+    def head(**kw):
+        return {'ContentLength': len(contents[kw['Key']]), 'ETag': 'same'}
+    def get(**kw):
+        start, end = map(int, kw['Range'][6:].split('-'))
+        assert kw['IfMatch'] == 'same'
+        return {'Body': io.BytesIO(contents[kw['Key']][start:end+1])}
+    monkeypatch.setattr(ee.storage, 's3', SimpleNamespace(head_object=head, get_object=get))
+    result = ee.estimate('run', 'r', compression='medium')
+    choices = {item['compression']: item for item in result['compression_options']}
+    assert result['estimated_bytes'] == choices['medium']['estimated_bytes']
+    assert result['uncompressed_bytes'] == choices['none']['estimated_bytes']
+    assert choices['medium']['savings_bytes'] == result['uncompressed_bytes'] - result['estimated_bytes'] > 0
+    assert result['recommended_bytes'] >= result['estimated_bytes'] * 1.1
+    assert result['sampled_files'] == 2
+
+
+def test_failed_sample_leaves_compressed_total_unknown(setup):
+    result = ee.estimate('run', 'r', compression='maximum')
+    assert result['estimated_bytes'] is None and result['recommended_bytes'] is None
+    assert result['uncompressed_bytes'] > 0

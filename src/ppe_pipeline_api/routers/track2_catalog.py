@@ -120,6 +120,7 @@ class ExportRequest(BaseModel):
     bucket: str = ""
     prefix: str = ""
     format: str | None = None
+    compression: str = "none"
     include_metadata: bool = False
     include_images: bool = True
     include_model: bool = False
@@ -147,7 +148,7 @@ def estimate_export(payload: ExportRequest, session=Depends(require_session)) ->
     from ..data import export_estimate
     return _guard(lambda: export_estimate.estimate(
         payload.kind, payload.id, destination=payload.destination,
-        bucket=payload.bucket, prefix=payload.prefix, format=payload.format,
+        bucket=payload.bucket, prefix=payload.prefix, format=payload.format, compression=payload.compression,
         include_metadata=payload.include_metadata, include_images=payload.include_images,
         include_model=payload.include_model, metadata_groups=payload.metadata_groups,
         model_package_arn=payload.model_package_arn, model_package_arns=payload.model_package_arns))
@@ -158,7 +159,7 @@ def start_export(payload: ExportRequest, session=Depends(require_session)) -> di
     """Build a zip of a run or a dataset version, in the background."""
     return _guard(lambda: catalog_view.start_export(
         payload.kind, payload.id, destination=payload.destination,
-        bucket=payload.bucket, prefix=payload.prefix, format=payload.format,
+        bucket=payload.bucket, prefix=payload.prefix, format=payload.format, compression=payload.compression,
         include_metadata=payload.include_metadata, include_images=payload.include_images,
         include_model=payload.include_model, metadata_groups=payload.metadata_groups,
         model_package_arn=payload.model_package_arn, model_package_arns=payload.model_package_arns))
@@ -206,3 +207,28 @@ def export_download(export_id: str, session=Depends(require_session)) -> dict:
 @router.post("/exports/{export_id}/stop")
 def export_stop(export_id: str, session=Depends(require_session)) -> dict:
     return _guard(lambda: catalog_view.stop_export(export_id))
+
+
+@router.post("/exports/{export_id}/transfer")
+def begin_download(export_id: str, session=Depends(require_session)) -> dict:
+    from ..data import export_download
+    return _guard(lambda: export_download.create(export_id))
+
+
+@router.get("/transfers/{ticket}")
+def download_progress(ticket: str, session=Depends(require_session)) -> dict:
+    from ..data import export_download
+    return _guard(lambda: export_download.status(ticket))
+
+
+@router.delete("/transfers/{ticket}")
+def cancel_download(ticket: str, session=Depends(require_session)) -> dict:
+    from ..data import export_download
+    return export_download.cancel(ticket)
+
+
+@router.get("/transfers/{ticket}/file")
+def download_file(ticket: str):
+    # A single-use 256-bit capability minted by the authenticated endpoint.
+    from ..data import export_download
+    return _guard(lambda: export_download.stream(ticket))

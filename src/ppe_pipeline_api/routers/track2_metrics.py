@@ -176,6 +176,7 @@ def export_metrics(payload: MetricsExportRequest,
 # rather than by whichever settings file happened to be loaded.
 
 class PackageOptions(BaseModel):
+    compression: str = "none"
     include_model: bool = True
     include_images: bool = True
     include_metadata: bool = True

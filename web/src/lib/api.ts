@@ -1655,7 +1655,9 @@ export function forgetTrack2ExportSettings(): Promise<{ last_loaded: string }> {
   return apiPost("/track2/metrics/export/settings/forget", {});
 }
 
+export type ZipCompression = "none" | "low" | "medium" | "maximum";
 export interface ModelPackageOptions {
+  compression?: ZipCompression;
   include_model: boolean;
   include_images: boolean;
   include_metadata: boolean;
@@ -4192,6 +4194,7 @@ export async function downloadTrack2CatalogCsv(kind: "run" | "version", id: stri
 
 /** Start building a zip of a run or a dataset version, in the background. */
 export interface CatalogExportDestination {
+  compression?: ZipCompression;
   destination: "local" | "s3";
   bucket: string;
   prefix: string;
@@ -4230,6 +4233,9 @@ export function inspectTrack2CatalogMetadata(file: File): Promise<CatalogMetadat
 }
 
 export interface PackageSizeEstimate {
+  uncompressed_bytes?: number | null;
+  compression_options?: {compression: ZipCompression; estimated_bytes: number | null; savings_bytes: number | null; savings_percent: number | null}[];
+  sampled_files?: number; sampled_bytes?: number;
   source_bytes: number; model_bytes: number; generated_bytes_estimate: number;
   estimated_bytes: number | null; recommended_bytes: number | null;
   files: number; unknown_files: number; format: string; note: string;
@@ -4486,4 +4492,16 @@ export interface Track2LabelClasses {
 }
 export function inspectTrack2LabelClasses(bucket: string, prefix: string): Promise<Track2LabelClasses> {
   return apiPost("/track2/pull-control/label-classes", { bucket, prefix });
+}
+
+
+export interface ExportDownloadProgress {state: 'pending'|'downloading'|'transferred'|'cancelled'|'failed'; total: number; transferred: number; error: string}
+export function beginExportDownload(id: string): Promise<{ticket: string; total: number}> {
+  return apiPost(`/track2/catalog/exports/${encodeURIComponent(id)}/transfer`, {});
+}
+export function getExportDownloadProgress(ticket: string): Promise<ExportDownloadProgress> {
+  return request(`/track2/catalog/transfers/${encodeURIComponent(ticket)}`);
+}
+export function cancelExportDownload(ticket: string): Promise<unknown> {
+  return request(`/track2/catalog/transfers/${encodeURIComponent(ticket)}`, {method: 'DELETE'});
 }

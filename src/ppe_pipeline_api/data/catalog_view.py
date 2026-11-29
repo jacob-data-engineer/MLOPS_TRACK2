@@ -548,7 +548,7 @@ def _destination(destination: str, bucket: str, prefix: str) -> tuple[str, str]:
 
 def _build(export_id: str, kind: str, ident: str, label: str, entries: list, names,
            destination: str = "local", bucket: str = "", prefix: str = "", format: str | None = None,
-           metadata: dict | None = None) -> None:
+           metadata: dict | None = None, compression: str = "none") -> None:
     sink = None
     output = None
     completed = False
@@ -596,7 +596,10 @@ def _build(export_id: str, kind: str, ident: str, label: str, entries: list, nam
         format = format or ("zip" if destination == "local" else "folder")
         if format == "zip":
             sink = _MultipartSink(bucket, key)
-            output = zipfile.ZipFile(sink, "w", zipfile.ZIP_STORED, allowZip64=True)
+            from .zip_compression import LEVELS, validate
+            level = LEVELS[validate(compression)]
+            output = zipfile.ZipFile(sink, "w", zipfile.ZIP_DEFLATED if level else zipfile.ZIP_STORED,
+                                     compresslevel=level if level else None, allowZip64=True)
         else:
             output = _ObjectWriter(bucket, folder)
         manifest = io.StringIO()
@@ -623,15 +626,19 @@ def _build(export_id: str, kind: str, ident: str, label: str, entries: list, nam
                                 raise ValueError("The requested checkpoint became unavailable during export.")
                             missing += 1
                             writer.writerow({**row, "missing": True, "note": note})
-                            progress('Packing files', packed + missing)
+                            progress('Compressing and uploading ZIP' if format == 'zip' and compression != 'none' else 'Packing files', packed + missing)
                             continue
                         if metadata and row.get("role") == "model":
                             check(True)
                             model_metadata = metadata.get("models", {}).get(path.removeprefix("models/").removesuffix(".pt"), metadata)
                             body = catalog_metadata.embed(body, model_metadata, manifest.getvalue() if "File provenance" in model_metadata["groups"] else None)
-                        zf.writestr(zipfile.ZipInfo(path, date_time=(2026, 1, 1, 0, 0, 0)), body)
+                        if format == "zip":
+                            info = zipfile.ZipInfo(path, date_time=(2026, 1, 1, 0, 0, 0))
+                            zf.writestr(info, body, compress_type=zf.compression, compresslevel=level if level else None)
+                        else:
+                            zf.writestr(path, body)
                         packed += 1
-                        progress('Packing files', packed + missing)
+                        progress('Compressing and uploading ZIP' if format == 'zip' and compression != 'none' else 'Packing files', packed + missing)
                         writer.writerow({**row, "bytes": len(body), "sha256": hashlib.sha256(body).hexdigest()})
             numbered = _numbered(names)
             progress('Writing metadata and manifest', packed + missing, True)
@@ -771,7 +778,7 @@ def _run_export(*args):
 def start_export(kind: str, ident: str, *, destination: str = "local",
                  bucket: str = "", prefix: str = "", format: str | None = None,
                  include_metadata: bool = False, include_images: bool = True, include_model: bool = False,
-                 metadata_groups: list[str] | None = None, model_package_arn: str = "", model_package_arns: list[str] | None = None) -> dict:
+                 metadata_groups: list[str] | None = None, model_package_arn: str = "", model_package_arns: list[str] | None = None, compression: str = "none") -> dict:
     """Start building a zip of a run or a dataset version. Returns at once;
     `exports()` shows its progress."""
     if kind not in ("run", "version", "experiment"):
@@ -780,6 +787,8 @@ def start_export(kind: str, ident: str, *, destination: str = "local",
     format = format or ("zip" if destination == "local" else "folder")
     if format not in ("zip", "folder") or (destination == "local" and format != "zip"):
         raise ValueError("Choose ZIP for a local download, or ZIP / folder for S3.")
+    from .zip_compression import validate
+    compression = validate(compression) if format == "zip" else "none"
     catalog.ensure_schema_once()          # it writes schema-9 columns
     entries, names, label = _plan(kind, ident)
     from . import experiment_export
@@ -828,7 +837,7 @@ def start_export(kind: str, ident: str, *, destination: str = "local",
             entries.append((path, uri, {'path': path, 'source': uri, 'role': 'model', 'included': True}))
     if metadata:
         metadata["export_options"] = {"images": include_images, "model": include_model,
-                                      "destination": destination, "format": format,
+                                      "destination": destination, "format": format, "compression": compression,
                                       "checkpoint_embedding": "JSON and CSV stored inside the .pt archive; model tensors are unchanged"}
         metadata["export_options"]["model_package_arn"] = model_package_arn
     if metadata and metadata_groups is not None:
@@ -857,7 +866,7 @@ def start_export(kind: str, ident: str, *, destination: str = "local",
                  ident if kind == "run" else None, label,
                  sum(1 for path, _, _ in entries if path), destination,
                  f"s3://{bucket}/" + "/".join(p for p in (prefix, f"{label}-{export_id}") if p) + "/", format,
-                 json.dumps({'include_metadata': include_metadata, 'include_images': include_images,
+                 json.dumps({'compression': compression, 'include_metadata': include_metadata, 'include_images': include_images,
                              'include_model': include_model, 'metadata_groups': metadata_groups,
                              'experiment_id': ident if experiment else None, 'model_package_arns': model_package_arns, 'model_package_arn': model_package_arn})))
             conn.commit()
@@ -866,7 +875,7 @@ def start_export(kind: str, ident: str, *, destination: str = "local",
     except Exception:
         _building.release()
         raise
-    threading.Thread(target=_run_export, args=(export_id, kind, ident, label, entries, names, destination, bucket, prefix, format, metadata),
+    threading.Thread(target=_run_export, args=(export_id, kind, ident, label, entries, names, destination, bucket, prefix, format, metadata, compression),
                      name=f"export-{export_id}", daemon=True).start()
     return {"id": export_id, "label": label, "state": "building"}
 

@@ -1,4 +1,4 @@
-"""Read-only package storage estimates; never downloads or starts exports."""
+"""Read-only package storage estimates; samples selected content for compression; never starts exports."""
 from concurrent.futures import ThreadPoolExecutor
 import json
 import math
@@ -10,12 +10,14 @@ from .. import storage
 
 def estimate(kind, ident, *, destination="local", bucket="", prefix="", format=None,
              include_images=True, include_model=False, include_metadata=False,
-             metadata_groups=None, model_package_arn="", model_package_arns=None):
+             metadata_groups=None, model_package_arn="", model_package_arns=None, compression="none"):
     if kind not in ("run", "version", "experiment"):
         raise ValueError("Export a run or a dataset version.")
     format = format or ("zip" if destination == "local" else "folder")
     if format not in ("zip", "folder"):
         raise ValueError("Choose ZIP or folder.")
+    from .zip_compression import validate, projections
+    compression = validate(compression) if format == "zip" else "none"
     entries, names, label = cv._plan(kind, ident)
     record = {}
     if kind == 'experiment':
@@ -104,13 +106,27 @@ def estimate(kind, ident, *, destination="local", bucket="", prefix="", format=N
             generated += metadata_bytes * max(1, len(model_package_arns or [])) + (manifest if "File provenance" in metadata.get("groups", {}) else 0)
     if format == "zip":
         generated += sum(256 + 2 * len(path.encode()) for path, _, _ in wanted) + 4096
-    estimated = known + generated
+    uncompressed = known + generated
+    alternatives = [{'compression': 'none', 'estimated_bytes': uncompressed if not unknown else None,
+                     'savings_bytes': 0 if not unknown else None, 'savings_percent': 0 if not unknown else None}]
+    sample_files = sample_bytes = 0
+    if format == 'zip':
+        projected, sample_files, sample_bytes = projections(wanted, keys, sizes, storage.s3) if not unknown else (None, 0, 0)
+        for name in ('low', 'medium', 'maximum'):
+            value = projected[name] + generated if projected is not None else None
+            alternatives.append({'compression': name, 'estimated_bytes': value,
+                                 'savings_bytes': uncompressed - value if value is not None else None,
+                                 'savings_percent': round(100 * (uncompressed - value) / uncompressed, 2) if value is not None and uncompressed else None})
+    estimated = next(item['estimated_bytes'] for item in alternatives if item['compression'] == compression)
+
     return {"source_bytes": known, "model_bytes": model_bytes, "generated_bytes_estimate": generated,
-            "estimated_bytes": estimated if not unknown else None,
-            "recommended_bytes": math.ceil(estimated * 1.1) if not unknown else None,
+            "estimated_bytes": estimated, "uncompressed_bytes": uncompressed if not unknown else None,
+            "compression": compression, "compression_options": alternatives,
+            "sampled_files": sample_files, "sampled_bytes": sample_bytes,
+            "recommended_bytes": math.ceil(estimated * 1.1) if estimated is not None else None,
             "files": len(wanted), "unknown_files": unknown, "format": format,
             "unavailable_files": unavailable,
             "missing_files": sum(item["reason"] == "missing" for item in unavailable),
             "changed_files": sum(item["reason"] == "changed" for item in unavailable),
             "check_failed_files": sum(item["reason"] == "check_failed" for item in unavailable),
-            "note": "Source sizes checked in S3. Generated files are estimated; suggested space includes 10% headroom. ZIP exports use no compression. Sizes can change before export."}
+            "note": "Source sizes checked in S3. Generated files are estimated; suggested space includes 10% headroom. Compression projections use bounded file samples; generated content is conservatively budgeted without compression savings. Actual ZIP size can differ. Unavailable samples give unknown projections."}

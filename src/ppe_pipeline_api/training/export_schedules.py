@@ -67,6 +67,8 @@ def package_options(plan):
         raise ValueError('Select at least one metadata category.')
     if options.get('format', 'zip') not in ('zip', 'folder'):
         raise ValueError('Choose ZIP or folder format.')
+    from ..data.zip_compression import validate
+    validate(options.get('compression', 'none'))
     return options
 
 
@@ -125,7 +127,7 @@ def export_now(plan, expected_arn=""):
         run_id = found[0]['run_id']
         job = cv.start_export('run', run_id, destination=plan.get('destination', 's3'),
             bucket=plan.get('bucket', ''), prefix=plan.get('prefix', ''),
-            format='zip' if plan.get('destination') == 'local' else options.get('format', 'zip'),
+            format='zip' if plan.get('destination') == 'local' else options.get('format', 'zip'), compression=options.get('compression', 'none'),
             include_model=options.get('include_model', True), include_images=options.get('include_images', True),
             include_metadata=options.get('include_metadata', True), metadata_groups=options.get('metadata_groups'),
             model_package_arn=arn)

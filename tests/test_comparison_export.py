@@ -51,7 +51,8 @@ def test_model_and_dataset_options_work_without_metadata(monkeypatch):
     entries = captured[0][4]
     assert [path for path, _, _ in entries if path] == ['models/run-1.pt']
     assert entries[-1][1] == 's3://in/model.pt'
-    assert captured[0][-1] is None
+    assert captured[0][-2] is None
+    assert captured[0][-1] == "none"
 
 
 def test_manual_export_stays_pinned_when_a_better_model_appears(monkeypatch):

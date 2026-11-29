@@ -1,8 +1,9 @@
+import {ExportDownloadButton} from './ExportDownloadButton';
 import {usePageSnapshot} from "../lib/pageSnapshot";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ApiError, getTrack2CatalogMetadata, getTrack2CatalogExports,
   estimateTrack2CatalogExport, type PackageSizeEstimate, type Track2ExportSettings, type ModelPackageOptions, exportTrack2BestWeights, getTrack2Detectors, type Track2Detector, getTrack2Buckets, listTrack2Folders,
-  getTrack2CatalogExportUrl, startTrack2CatalogExport, type Track2MetricsRow,
+   startTrack2CatalogExport, type Track2MetricsRow,
   type Track2RunForModel, type Track2CatalogExport, type CatalogExportDestination } from "../lib/api";
 import { modelLabel } from "./Track2ModelPicker";
 import { METADATA_CATEGORIES } from "./Track2CatalogMetadata";
@@ -33,8 +34,8 @@ export function Track2ComparisonExport({ rows, runs, browseAll = false, autoSele
   const setModel = (value: boolean) => setOptions({include_model: value});
   const setMetadata = (value: boolean) => setOptions({include_metadata: value});
   const setGroups = (update: (old: string[]) => string[]) => setOptions({metadata_groups: update(groups)});
-  const destination = useMemo<CatalogExportDestination>(() => ({destination: settings.destination, bucket: settings.bucket, prefix: settings.prefix, format: options.format}), [settings.destination, settings.bucket, settings.prefix, options.format]);
-  const setDestination = (value: CatalogExportDestination) => onChange({...settings, destination: value.destination, bucket: value.bucket, prefix: value.prefix, package_options: {...options, format: value.format}});
+  const destination = useMemo<CatalogExportDestination>(() => ({destination: settings.destination, bucket: settings.bucket, prefix: settings.prefix, format: options.format, compression: options.compression ?? "none"}), [settings.destination, settings.bucket, settings.prefix, options.format, options.compression]);
+  const setDestination = (value: CatalogExportDestination) => onChange({...settings, destination: value.destination, bucket: value.bucket, prefix: value.prefix, package_options: {...options, format: value.format, compression: value.compression ?? "none"}});
   const [preview, setPreview] = useState<Target[]>([]);
   const [notes, setNotes] = useState<string[]>([]);
   const [error, setError] = useState("");
@@ -124,7 +125,7 @@ export function Track2ComparisonExport({ rows, runs, browseAll = false, autoSele
       for (const row of ranked.filter(r => arns.includes(r.model_package_arn))) {
         const run = runs[row.model_package_arn];
         if (experimentId) {
-          setReviewStage("Calculating storage required for the experiment...");
+          setReviewStage("Checking files and sampling ZIP compression for the experiment...");
           const estimate = await estimateTrack2CatalogExport("experiment", experimentId, {...destination,
             format: destination.destination === "local" ? "zip" : destination.format,
             include_images: images, include_model: model, include_metadata: metadata,
@@ -291,6 +292,12 @@ export function Track2ComparisonExport({ rows, runs, browseAll = false, autoSele
           <p className="break-all">Destination: s3://{destination.bucket || "[choose bucket]"}/{destination.prefix.replace(/\/+$/, "")}{destination.prefix ? "/" : ""}</p>
           <p>{experimentId ? "Selected models share one uniquely named" : "Each model gets its own uniquely named"} {destination.format === "zip" ? "ZIP file" : "subfolder"} inside this folder.</p>
         </> : <p>Your browser controls the download location. Choose S3 bucket and folder to export ZIP files or unpacked files into a specific folder.</p>}
+        {(destination.destination === "local" || destination.format === "zip") && <div className="space-y-2">
+          <label>ZIP compression <select aria-label="ZIP compression" className="rounded border p-1" value={destination.compression ?? "none"} onChange={e => setDestination({...destination, compression: e.target.value as NonNullable<CatalogExportDestination['compression']>})}>
+            <option value="none">Uncompressed ZIP</option><option value="low">Low — faster</option><option value="medium">Medium — balanced</option><option value="maximum">Maximum — more compression effort</option>
+          </select></label>
+          <p>Compression preserves every file. Higher levels use more processing time; already compressed images may shrink very little. Review compares projected sizes and savings.</p>
+        </div>}
       </div>
       <button className={button} disabled={invalid || !ranked.some(r => chosen.includes(r.model_package_arn))} onClick={() => void review(chosen)}>{busy ? "Checking availability..." : "Review selected packages"}</button>
       <p className="text-xs text-muted">Package options are saved with the named file using Save at the top of this page.</p>
@@ -314,8 +321,19 @@ export function Track2ComparisonExport({ rows, runs, browseAll = false, autoSele
       <table className="w-full text-left" aria-label="Package storage estimate"><thead><tr><th>Model / run</th><th>Files</th><th>Estimated package size</th><th>Suggested space</th></tr></thead>
         <tbody>{preview.map(t => <tr key={t.row.model_package_arn} className="border-t border-hairline"><td>{experimentId ? `${chosen.length} models / shared experiment dataset` : modelLabel(t.row)} / {t.run ? `Run ${t.run.run_number}` : "Registered checkpoint"}</td><td>{t.estimate?.files ?? "Unknown"}</td><td>{t.estimate?.estimated_bytes != null ? bytes(t.estimate.estimated_bytes) : `Unknown${t.estimate ? ` (${t.estimate.unknown_files} file sizes unavailable; ${bytes(t.estimate.source_bytes)} known)` : ""}`}</td><td>{t.estimate?.recommended_bytes != null ? bytes(t.estimate.recommended_bytes) : "Unknown"}</td></tr>)}</tbody>
       </table>
+      <p className="font-medium">Projected total size: {preview.every(t => t.estimate?.estimated_bytes != null) ? bytes(preview.reduce((n,t) => n + t.estimate!.estimated_bytes!, 0)) : "Unknown"}</p>
+      {(destination.destination === "local" || destination.format === "zip") && <table className="w-full text-left" aria-label="ZIP compression comparison"><thead><tr><th>Compression</th><th>Projected total</th><th>Difference from uncompressed ZIP</th></tr></thead><tbody>
+        {(['none','low','medium','maximum'] as const).map(level => {
+          const values = preview.map(t => t.estimate?.compression_options?.find(o => o.compression === level));
+          const known = values.every(v => v?.estimated_bytes != null);
+          const total = values.reduce((n,v) => n + (v?.estimated_bytes ?? 0), 0);
+          const base = preview.reduce((n,t) => n + (t.estimate?.uncompressed_bytes ?? 0), 0);
+          const savings = base - total;
+          return <tr key={level} className={`border-t border-hairline ${(destination.compression ?? 'none') === level ? 'font-semibold bg-green-50' : ''}`}><td>{level === 'none' ? 'Uncompressed ZIP' : level[0].toUpperCase()+level.slice(1)}{(destination.compression ?? 'none') === level ? ' (selected)' : ''}</td><td>{known ? bytes(total) : 'Unknown — compression samples unavailable'}</td><td>{known ? `${savings < 0 ? '-' : ''}${bytes(Math.abs(savings))} saved (${base ? (100*savings/base).toFixed(1) : '0'}%)` : 'Unknown'}</td></tr>;
+        })}
+      </tbody></table>}
       <p className="font-medium">Total suggested space: {sizeComplete ? bytes(totalSpace) : "Unknown — one or more packages could not be fully measured"}</p>
-      <p>{experimentId ? `${chosen.length} selected models in one shared-data package. ` : ""}Includes estimated generated files and 10% headroom. ZIP exports are not compressed. {experimentId ? "Shared experiment data is counted once for all selected models." : "Each model has its own package, so data is counted for each package."} This estimates required storage; it does not check free space.</p>
+      <p>{experimentId ? `${chosen.length} selected models in one shared-data package. ` : ""}Suggested space includes estimated generated files and 10% headroom. Compressed sizes are projections from file samples; actual size can differ. Negative savings mean a larger ZIP. {experimentId ? "Shared experiment data is counted once for all selected models." : "Each model has its own package, so data is counted for each package."} This estimates required storage; it does not check free space.</p>
       {preview.map(t => <p className="break-all" key={t.row.model_package_arn}>{variantLabels[t.row.model_package_arn]||t.run?.variant_name||modelLabel(t.row)} · {t.run ? `Run ${t.run.run_number}` : "Registered checkpoint only"} · {t.row.model_package_arn}</p>)}
       <p>{model ? ".pt; " : ""}{images ? "images and labels; " : "dataset references only; "}{metadata ? `${groups.length} metadata categories; ` : ""}{destination.destination === "local" ? "downloadable ZIP" : `s3://${destination.bucket}/${destination.prefix}`}</p>
       <button className={button} disabled={running || reviewBlocked || (unavailableFiles.length > 0 && !allowPartial)} onClick={() => void exportPackages()}>Export {preview.length} package(s)</button>
@@ -324,7 +342,7 @@ export function Track2ComparisonExport({ rows, runs, browseAll = false, autoSele
     {error && <p className="text-xs text-critical" role="alert">{error}</p>}
     {direct.map((result,i)=><p key={i} className="text-xs">{result.label}: {result.url?<a className="underline" href={result.url}>Download .pt</a>:result.uri}</p>)}
     {jobs.map(job => <div key={job.id} className="rounded border border-hairline p-2"><p className="text-xs">{job.label} · {job.id}</p><Track2ExportProgress exp={job} />
-      {(job.state === "ready" || job.state === "partial") && job.format === "zip" && <button className={button} onClick={() => void getTrack2CatalogExportUrl(job.id).then(r => window.location.assign(r.url)).catch(e => setError(message(e)))}>Download {job.state === "partial" ? "incomplete " : ""}ZIP</button>}
+      {(job.state === "ready" || job.state === "partial") && job.format === "zip" && <ExportDownloadButton exportId={job.id} incomplete={job.state === "partial"}/>}
       {job.destination_uri && <p className="break-all text-xs">{job.destination_uri}</p>}
     </div>)}
   </section>;
