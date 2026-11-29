@@ -1,4 +1,26 @@
 """Export only members of one experiment with its immutable shared dataset."""
+import re
+import unicodedata
+
+
+def variant_labels(job):
+    """Portable names, stable across selections, without overwriting a sibling."""
+    labels, used = {}, {'baseline'}
+    for variant in sorted(job['variants'], key=lambda v: v['index']):
+        index = variant['index']
+        name = unicodedata.normalize('NFC', str(variant.get('name') or ''))
+        stem = re.sub(r'[<>:"/\\|?*\x00-\x1f]', '-', name).strip(' .')[:100].rstrip(' .')
+        stem = stem or f'variant-{index + 1}'
+        label = stem
+        suffix = 0
+        while label.casefold() in used:
+            suffix += 1
+            label = f'{stem}-variant-{index + 1}' + (f'-{suffix}' if suffix > 1 else '')
+        labels[index] = label
+        used.add(label.casefold())
+    return labels
+
+
 def context(ident, arn):
     from ..chain import training_variants as variants
     from . import catalog_view as cv
@@ -13,7 +35,7 @@ def context(ident, arn):
     elif member and member['state'] == 'Succeeded':
         rows = cv._rows('SELECT record FROM training_runs WHERE run_id=%s', (member['run_id'],))
         uri = (rows[0]['record'] if rows else {}).get('weights_uri', '')
-        label = 'variant-'+str(member['index']+1)
+        label = variant_labels(job)[member['index']]
     else:
         raise ValueError('Select the baseline or a successful model from this experiment.')
     return {'job': job, 'dataset': dataset, 'member': member, 'weights_uri': uri,

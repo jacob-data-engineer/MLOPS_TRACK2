@@ -25,6 +25,7 @@ def test_variant_export_is_pinned_to_selected_checkpoint(experiment):
     assert result['weights_uri']=='s3://b/variant.pt'
     assert result['dataset']=='experiment-data'
     assert result['member']['settings']['epochs']==1
+    assert result['label']=='run-75-One'
 
 @pytest.mark.parametrize('arn',['unrelated','',None])
 def test_foreign_model_cannot_export_with_experiment(experiment,arn):
@@ -71,7 +72,9 @@ def test_export_build_receives_shared_files_and_selected_baseline(experiment,mon
     assert args[4][0][1]=='s3://preserved/a'
     assert args[4][1][1]=='s3://b/base.pt'
     assert len(args[4])==(3 if bundle else 2)
-    if bundle: assert args[4][2][1]=='s3://b/variant.pt'
+    if bundle:
+        assert args[4][2][1]=='s3://b/variant.pt'
+        assert args[4][2][0]=='models/run-75-One.pt'
     assert statements[0][1][1]=='experiment-data'
 
 
@@ -87,3 +90,29 @@ def test_bundle_estimate_counts_shared_images_once(experiment,monkeypatch):
 def test_bundle_rejects_foreign_model(experiment):
     with pytest.raises(ValueError,match='Select the baseline'):
         ex.bundle('exp',['baseline','unrelated'])
+
+
+def test_variant_names_are_safe_and_unique_after_sanitizing(experiment):
+    experiment['variants'] = [{'index':i,'name':name} for i,name in enumerate(
+        ['Epoch/1','Epoch:1','epoch-1','baseline','..','Epoch-1-variant-2'])]
+    labels = ex.variant_labels(experiment)
+    assert labels[0] == 'Epoch-1'
+    assert labels[1] == 'Epoch-1-variant-2'
+    assert labels[3] != 'baseline'
+    assert labels[4] == 'variant-5'
+    assert len({name.casefold() for name in labels.values()}) == len(labels)
+    assert all('/' not in name and ':' not in name for name in labels.values())
+
+
+def test_metadata_and_checkpoint_names_match(experiment, monkeypatch):
+    from ppe_pipeline_api.data import catalog_metadata as cm
+    monkeypatch.setattr(cm,'describe',lambda *args:{'groups':{},'records':{}})
+    experiment['run_number'] = 95
+    experiment['variants'][0]['name'] = 'Epoch1'
+    selected = ['baseline','variant']
+    bundle = ex.bundle('exp',selected)
+    metadata = ex.bundle_metadata('exp',selected)
+    assert [m['label'] for m in bundle['members']] == ['run-95-baseline','run-95-Epoch1']
+    assert set(metadata['models']) == {'run-95-baseline','run-95-Epoch1'}
+    assert metadata['models']['run-95-Epoch1']['label'] == 'run-95-Epoch1'
+    assert ex.context('exp','variant')['label'] == 'run-95-Epoch1'
