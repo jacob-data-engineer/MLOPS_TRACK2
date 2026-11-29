@@ -15,7 +15,7 @@ function saveFile(name: string, body: string, type = "application/json") {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-function MetadataTable({ value }: { value: unknown }) {
+export function MetadataTable({ value }: { value: unknown }) {
   if (value === null || value === undefined) return <span className="text-ink-muted">Not recorded</span>;
   if (typeof value !== "object") return <span className="break-all">{typeof value === "boolean" ? (value ? "Yes" : "No") : String(value)}</span>;
   const entries = Object.entries(value);

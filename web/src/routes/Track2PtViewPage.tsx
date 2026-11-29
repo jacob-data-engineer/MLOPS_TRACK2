@@ -1,4 +1,5 @@
 import {S3CheckpointPicker} from '../components/S3CheckpointPicker';
+import {CheckpointMetadata} from '../components/CheckpointMetadata';
 import {usePageSnapshot} from "../lib/pageSnapshot";
 import {useEffect, useState} from 'react';
 import {Card} from '../components/Card';
@@ -57,8 +58,7 @@ export function Track2PtViewPage() {
         <table className="w-full text-left text-sm"><thead><tr><th className="p-2">Class ID</th><th className="p-2">Class name</th></tr></thead><tbody>{result.classes.map(c=><tr key={c.id} className="border-t border-hairline"><td className="p-2">{c.id}</td><td className="p-2">{c.name}</td></tr>)}</tbody></table>
       </Card>
       <Card title="Recorded metadata">
-        {Object.keys(result.metadata).length===0&&<p>No additional metadata was recorded.</p>}
-        {Object.entries({...result.metadata,...(result.registry?{registry:result.registry}:{})}).map(([key,value])=><details key={key} className="border-b border-hairline py-2"><summary className="cursor-pointer font-medium">{key}</summary><pre className="mt-2 max-h-96 overflow-auto whitespace-pre-wrap break-all text-xs">{JSON.stringify(value,null,2)}</pre></details>)}
+        <CheckpointMetadata metadata={result.metadata} registry={result.registry}/>
       </Card>
     </>}
   </div>;
