@@ -185,6 +185,8 @@ class PackageOptions(BaseModel):
 
 
 class ExportSettings(BaseModel):
+    highest_ranked_only: bool = False
+    ranking_metric: Literal["mAP50-95", "mAP50", "precision", "recall", "f1", "accuracy"] = "mAP50-95"
     page_state: dict = {}
     package_options: PackageOptions | None = None
     export_mode: str = "selected"

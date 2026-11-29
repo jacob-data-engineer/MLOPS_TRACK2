@@ -14,7 +14,7 @@ export function ExperimentAutoExport({settings,onChange}:{settings:Track2ExportS
     void getExperimentAutoExport().then(async value=>{
       if(!alive)return;
       setSaved(value);setVariants(value.include_variants??true);setBaseline(value.include_baseline??true);
-      if(value.enabled&&value.bucket)onChange({...settings,destination:'s3',bucket:value.bucket,prefix:value.prefix??'',package_options:value.package_options??defaults});
+      if(value.enabled&&value.bucket)onChange({...settings,destination:'s3',bucket:value.bucket,prefix:value.prefix??'',package_options:value.package_options??defaults,highest_ranked_only:value.highest_ranked_only??false,ranking_metric:value.ranking_metric??"mAP50-95"});
       else if(!settings.bucket){const destination=await getTrack2ExportDefaults();if(alive)onChange({...settings,...destination,package_options:settings.package_options??defaults});}
     }).catch(e=>{if(alive)setError(e instanceof ApiError?e.detail:'Could not load auto export settings.');});
     const timer=setInterval(()=>{void getExperimentAutoExport().then(value=>{if(alive)setSaved(value);}).catch(()=>{});},5000);
@@ -26,7 +26,7 @@ export function ExperimentAutoExport({settings,onChange}:{settings:Track2ExportS
     setBusy(true);
     try{
       const result=await saveExperimentAutoExport({enabled,bucket:settings.bucket,prefix:settings.prefix,
-        include_variants:variants,include_baseline:baseline,package_options:settings.package_options??defaults});
+        include_variants:settings.highest_ranked_only?true:variants,include_baseline:settings.highest_ranked_only?true:baseline,highest_ranked_only:settings.highest_ranked_only??false,ranking_metric:settings.ranking_metric??"mAP50-95",package_options:settings.package_options??defaults});
       setSaved(result);setNotice(enabled?'Auto export enabled using the export options below.':'Auto export disabled. Exports already started will continue.');
     }catch(e){setError(e instanceof ApiError?e.detail:'Could not save auto export settings.');}finally{setBusy(false);}
   }
@@ -37,9 +37,9 @@ export function ExperimentAutoExport({settings,onChange}:{settings:Track2ExportS
     </div>
     <p className="text-xs">Auto export uses the package items, S3 destination and compression selected below. It watches current unfinished and future runs, exporting each once after training and comparison finish, even with this page closed. Older completed runs are not exported automatically.</p>
     <div className="flex flex-wrap items-center gap-4 text-xs">
-      <span>Automatically include:</span>
-      <label><input type="checkbox" checked={variants} disabled={busy} onChange={e=>setVariants(e.target.checked)}/> All successful variants</label>
-      <label><input type="checkbox" checked={baseline} disabled={busy} onChange={e=>setBaseline(e.target.checked)}/> Original baseline</label>
+      <span>{settings.highest_ranked_only?"Rank candidates:":"Automatically include:"}</span>
+      <label><input type="checkbox" checked={settings.highest_ranked_only||variants} disabled={busy||settings.highest_ranked_only} onChange={e=>setVariants(e.target.checked)}/> All successful variants</label>
+      <label><input type="checkbox" checked={settings.highest_ranked_only||baseline} disabled={busy||settings.highest_ranked_only} onChange={e=>setBaseline(e.target.checked)}/> Original baseline</label>
       {saved?.enabled&&<button type="button" disabled={busy} className="rounded border px-3 py-1" onClick={()=>void save(true)}>Save auto export settings</button>}
     </div>
     {saved?.enabled&&<p className="text-xs">Automatic destination: s3://{saved.bucket}/{saved.prefix?saved.prefix.replace(/\/+$/,'')+'/':''}run-[number]/. After changing options below, click Save auto export settings to apply them.</p>}

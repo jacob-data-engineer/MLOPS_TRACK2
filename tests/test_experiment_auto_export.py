@@ -95,3 +95,28 @@ def test_persisted_idempotency_survives_lost_watcher_response(monkeypatch):
     monkeypatch.setattr(cv,'_rows',lambda *a:[row])
     monkeypatch.setattr(cv,'_plan',lambda *a:pytest.fail('Existing job must not be planned or launched again'))
     assert cv.start_export('experiment','run',idempotency_key='experiment-auto/run')==row
+
+@pytest.mark.parametrize('metric,base,variant,winner', [('recall',.8,.7,'arn:baseline'),('f1',.4,.9,'arn:Epoch2'),('mAP50',.7,.7,'arn:baseline'),('precision',0,0,'arn:baseline')])
+def test_highest_shared_metric_exports_exactly_one(environment,metric,base,variant,winner):
+    plan,runs,exports,calls=environment
+    enable(highest_ranked_only=True,ranking_metric=metric,include_baseline=False)
+    item=run('new')
+    item['comparison']={'result':{'rows':[{'id':'arn:baseline',metric:base},{'id':'arn:Epoch2',metric:variant}]}}
+    runs.append(item)
+    ae.check.__wrapped__()
+    assert calls[0][2]['model_package_arns']==[winner]
+    assert calls[0][2]['prefix']=='Test/run-96'
+    assert plan['include_baseline'] and plan['include_variants']
+    ae.check.__wrapped__();assert len(calls)==1
+
+@pytest.mark.parametrize('score',[None,float('nan'),float('inf')])
+def test_highest_waits_for_all_shared_scores(environment,score):
+    plan,runs,exports,calls=environment
+    enable(highest_ranked_only=True,ranking_metric='recall')
+    item=run('new');item['comparison']={'result':{'rows':[{'id':'arn:baseline','recall':score},{'id':'arn:Epoch2','recall':.7}]}}
+    runs.append(item);ae.check.__wrapped__()
+    assert not calls and not exports
+    assert 'Waiting for a shared recall' in plan['last_result']['error']
+    item['comparison']['result']['rows'][0]['recall']=.9
+    ae.check.__wrapped__()
+    assert calls[0][2]['model_package_arns']==['arn:baseline']

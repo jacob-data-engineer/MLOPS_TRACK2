@@ -17,6 +17,8 @@ class AutoExportOptions(BaseModel):
     compression: Literal['none', 'low', 'medium', 'maximum'] = 'none'
 
 class AutoExportPlan(BaseModel):
+    highest_ranked_only: bool = False
+    ranking_metric: Literal["mAP50-95", "mAP50", "precision", "recall", "f1", "accuracy"] = "mAP50-95"
     model_config=ConfigDict(extra='forbid')
     enabled: bool = False
     bucket: str = ''

@@ -26,7 +26,10 @@ test('comparison ranks models and exports exact selections with independent opti
     const page = await browser.newPage({viewport:{width:1200,height:1000}});
     await page.route('**/track2/**', route => {
       const req = route.request(); const url = new URL(req.url());
-      if(url.pathname.endsWith('/exports/estimate')) return route.fulfill({json:{source_bytes:1000000,model_bytes:1000000,generated_bytes_estimate:10000,estimated_bytes:unknownSize ? null : 1010000,recommended_bytes:unknownSize ? null : 1111000,files:1,unknown_files:unknownSize ? 1 : 0,format:'zip',note:''}});
+      if(url.pathname.includes('/exports/estimate')) {
+        const result={source_bytes:1000000,model_bytes:1000000,generated_bytes_estimate:10000,estimated_bytes:unknownSize ? null : 1010000,recommended_bytes:unknownSize ? null : 1111000,files:1,unknown_files:unknownSize ? 1 : 0,format:'zip',note:''};
+        return url.pathname.endsWith('/progress') ? route.fulfill({contentType:'application/x-ndjson',body:JSON.stringify({type:'complete',result})+'\n'}) : route.fulfill({json:result});
+      }
       if(url.pathname.endsWith('/selection/run')) {autoRequests.push(req.postDataJSON());return route.fulfill({json:{export_id:'auto-package',run_id:'auto-run',url:'',filename:'',written_to:''}});}
       if(url.pathname.endsWith('/exports') && url.searchParams.get('run_id')==='auto-run') return route.fulfill({json:{exports:[{id:'auto-package',label:'Run 1',state:'ready',format:'zip',files:3,bytes:100,missing:0}]}});
       if (url.pathname.endsWith('/models/detectors')) return route.fulfill({json:{detectors:[{slug:'helmet',label:'Helmet',classes:{0:'helmet'}},{slug:'test-model',label:'test_model',classes:{0:'a',1:'b',2:'c',3:'d',4:'e',5:'f'}}]}});

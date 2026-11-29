@@ -3,7 +3,7 @@ import {usePageSnapshot} from "../lib/pageSnapshot";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ApiError, getTrack2CatalogMetadata, getTrack2CatalogExports,
   estimateTrack2CatalogExport, type PackageSizeEstimate, type Track2ExportSettings, type ModelPackageOptions, exportTrack2BestWeights, getTrack2Detectors, type Track2Detector, getTrack2Buckets, listTrack2Folders,
-   startTrack2CatalogExport, type Track2MetricsRow,
+   startTrack2CatalogExport, type Track2MetricsRow, type ComparisonMetricRow,
   type Track2RunForModel, type Track2CatalogExport, type CatalogExportDestination } from "../lib/api";
 import { modelLabel } from "./Track2ModelPicker";
 import { METADATA_CATEGORIES } from "./Track2CatalogMetadata";
@@ -18,14 +18,21 @@ type Metric = typeof METRICS[number];
 type Target = { row: Track2MetricsRow; run?: Track2RunForModel; estimate?: PackageSizeEstimate };
 const message = (e: unknown) => e instanceof ApiError ? e.detail : e instanceof Error ? e.message : "Export failed.";
 
-export function Track2ComparisonExport({ rows, runs, browseAll = false, autoSelect = false, onOpenRun, settings, onChange, stateKey="models", experimentId, experimentRunNumber, variantLabels={} }: {
+export function Track2ComparisonExport({ rows, runs, browseAll = false, autoSelect = false, onOpenRun, settings, onChange, stateKey="models", experimentId, experimentRunNumber, variantLabels={}, comparisonRows=[] }: {
   rows: Track2MetricsRow[]; runs: Record<string, Track2RunForModel>; browseAll?: boolean;
-  variantLabels?:Record<string,string>; autoSelect?: boolean; stateKey?: string; experimentId?: string; experimentRunNumber?:number|null;
+  comparisonRows?:ComparisonMetricRow[]; variantLabels?:Record<string,string>; autoSelect?: boolean; stateKey?: string; experimentId?: string; experimentRunNumber?:number|null;
   onOpenRun?: (id:string)=>void;
   settings: Track2ExportSettings; onChange: (value: Track2ExportSettings) => void;
 }) {
-  const [metric, setMetric] = useState<Metric>("mAP50-95");
-  const [chosen, setChosen] = useState<string[]>([]);
+  const [localMetric, setLocalMetric] = useState<Metric>("mAP50-95");
+  const metric = experimentId ? (METRICS.includes(settings.ranking_metric as Metric) ? settings.ranking_metric as Metric : "mAP50-95") : localMetric;
+  const setMetric = (value:Metric) => {setLocalMetric(value);if(experimentId)onChange({...settings,ranking_metric:value});};
+  const highestOnly = Boolean(experimentId && settings.highest_ranked_only);
+  const scoreOf = (row:Track2MetricsRow):number|undefined => {
+    const value=highestOnly ? (comparisonRows.find(r=>r.id===row.model_package_arn) as Partial<Record<Metric,number>>|undefined)?.[metric] : row.metrics?.[metric];
+    return typeof value==='number' && Number.isFinite(value) ? value : undefined;
+  };
+  const [manualChosen, setChosen] = useState<string[]>([]);
   const options = useMemo(() => settings.package_options ?? {include_model: true, include_images: true, include_metadata: true, metadata_groups: Object.keys(METADATA_CATEGORIES), format: "zip" as const}, [settings.package_options]);
   const images = options.include_images, model = options.include_model, metadata = options.include_metadata;
   const groups = useMemo(() => options.metadata_groups ?? Object.keys(METADATA_CATEGORIES), [options.metadata_groups]);
@@ -72,7 +79,7 @@ export function Track2ComparisonExport({ rows, runs, browseAll = false, autoSele
   const [sizeFilter, setSizeFilter] = useState("");
   const [showBy, setShowBy] = useState<"model" | "run">("model");
   const [runOrder, setRunOrder] = useState<"desc" | "asc">("desc");
-  usePageSnapshot(`export-view/${stateKey}`,{metric,chosen,search,modelFilter,generationFilter,sizeFilter,showBy,runOrder},v=>{setMetric(v.metric);setChosen(v.chosen);setSearch(v.search);setModelFilter(v.modelFilter);setGenerationFilter(v.generationFilter);setSizeFilter(v.sizeFilter);setShowBy(v.showBy);setRunOrder(v.runOrder);});
+  usePageSnapshot(`export-view/${stateKey}`,{metric,chosen:manualChosen,search,modelFilter,generationFilter,sizeFilter,showBy,runOrder},v=>{setLocalMetric(v.metric);setChosen(v.chosen);setSearch(v.search);setModelFilter(v.modelFilter);setGenerationFilter(v.generationFilter);setSizeFilter(v.sizeFilter);setShowBy(v.showBy);setRunOrder(v.runOrder);});
   const [direct, setDirect] = useState<{label: string; url: string; uri: string}[]>([]);
   const cancel = useRef(false);
   useEffect(() => () => { cancel.current = true; }, []);
@@ -92,9 +99,12 @@ export function Track2ComparisonExport({ rows, runs, browseAll = false, autoSele
       return (left != null && right != null ? (left - right) * (runOrder === "asc" ? 1 : -1) : 0)
         || a.model_package_arn.localeCompare(b.model_package_arn);
     }
-    return (b.metrics?.[metric] ?? -1) - (a.metrics?.[metric] ?? -1)
-      || a.model_package_arn.localeCompare(b.model_package_arn);
+    return (scoreOf(b) ?? -1) - (scoreOf(a) ?? -1)
+      || (highestOnly ? Number(comparisonRows.some(r=>r.id===b.model_package_arn&&r.role==='baseline'))-Number(comparisonRows.some(r=>r.id===a.model_package_arn&&r.role==='baseline')) : 0)
+      || (a.model_package_arn < b.model_package_arn ? -1 : a.model_package_arn > b.model_package_arn ? 1 : 0);
   });
+  const winner = highestOnly && ranked.length && ranked.every(r=>scoreOf(r)!==undefined) ? ranked[0].model_package_arn : '';
+  const chosen = useMemo(()=>highestOnly ? (winner ? [winner] : []) : manualChosen,[highestOnly,winner,manualChosen]);
   const nameOf = (row: Track2MetricsRow) => runs[row.model_package_arn]?.detector || row.registry;
   const displayName = (name: string) => {
     const definition = detectors.find(d => d.slug === name);
@@ -113,7 +123,7 @@ export function Track2ComparisonExport({ rows, runs, browseAll = false, autoSele
   useEffect(() => {
     if (autoSelect) setChosen(selectionKey ? selectionKey.split('|') : []);
   }, [autoSelect, selectionKey]);
-  useEffect(() => { setPreview([]); }, [selectionKey, chosen, images, model, metadata, groups, destination, metric]);
+  useEffect(() => { setPreview([]); }, [selectionKey, chosen, images, model, metadata, groups, destination, metric, highestOnly]);
 
   async function review(arns: string[]) {
     const controller = new AbortController();
@@ -246,7 +256,9 @@ export function Track2ComparisonExport({ rows, runs, browseAll = false, autoSele
       </> : <><label className="text-sm font-medium">{browseAll?"Sort models by":"Rank selected models by"} <select aria-label="Ranking metric" value={metric} onChange={e => setMetric(e.target.value as Metric)} className="ml-2 rounded border p-1">
         {METRICS.map(key => <option key={key}>{key}</option>)}
       </select></label>
-      <p className="text-xs text-ink-muted">Highest recorded score first; missing scores are unranked. Ties share a score. Choose any model to export.</p></>}
+      {experimentId&&<label className="ml-4 inline-flex items-center gap-2 text-sm"><input type="checkbox" checked={highestOnly} onChange={e=>onChange({...settings,highest_ranked_only:e.target.checked,ranking_metric:metric})}/> Export the highest-ranking model</label>}
+      <p className="text-xs text-ink-muted">{highestOnly ? "Selects one model across the baseline and all available variants using shared validation scores. Ties prefer the baseline, then model identifier." : "Highest recorded score first; missing scores are unranked. Ties share a score. Choose any model to export."}</p>
+      {highestOnly&&!winner&&<p role="status" className="text-xs">Waiting for a shared {metric} score for every available model. No model is selected for export.</p>}</>}
       <p className="text-xs">{rows.length} available models · {chosen.filter(a=>rows.some(r=>r.model_package_arn===a)).length} selected for export</p>
       <div className="max-h-[calc(22rem+2px)] overflow-auto rounded border border-hairline" tabIndex={0} role="region" aria-label="Models available for manual export">
         <table className="tabular min-w-full whitespace-nowrap text-xs [&_tr]:h-8">
@@ -258,7 +270,7 @@ export function Track2ComparisonExport({ rows, runs, browseAll = false, autoSele
             const run = runs[row.model_package_arn];
             const selected = chosen.includes(row.model_package_arn);
             return <tr key={row.model_package_arn} className={`border-b border-hairline/50 hover:bg-black/[0.03] [&_td]:px-2 [&_td]:py-1 ${selected ? "bg-accent-subtle" : ""}`}>
-              <td><input aria-label={`Export ${variantLabels[row.model_package_arn]||run?.variant_name||""} ${modelLabel(row)}`} type="checkbox" checked={selected} onChange={e => setChosen(old => e.target.checked ? [...old, row.model_package_arn] : old.filter(a => a !== row.model_package_arn))} /></td>
+              <td><input aria-label={`Export ${variantLabels[row.model_package_arn]||run?.variant_name||""} ${modelLabel(row)}`} type="checkbox" checked={selected} disabled={highestOnly} onChange={e => setChosen(old => e.target.checked ? [...old, row.model_package_arn] : old.filter(a => a !== row.model_package_arn))} /></td>
               <td className="font-medium text-ink">{experimentId ? `Run ${experimentRunNumber??"pending"}` : run ? onOpenRun ? <button type="button" className="rounded px-1 underline focus-visible:outline focus-visible:outline-2" aria-label={`Open Run ${run.run_number} in Run Central`} onClick={() => onOpenRun(run.run_id)}>Run {run.run_number}</button> : `Run ${run.run_number}` : "No run recorded"}</td>
               <td>{variantLabels[row.model_package_arn]||run?.variant_name||modelLabel(row)}</td><td>{formatSgt(run?.submitted_at, "--")}</td>
               <td>{run?.status || (isSeedVersion(row.description) ? "Seed" : statusLabel(row.status))}</td>
@@ -269,7 +281,7 @@ export function Track2ComparisonExport({ rows, runs, browseAll = false, autoSele
               <td title={run?.version_id || ""}>{run?.version_number ? `${run.version_kind === "snapshot" ? "Snapshot" : "Version"} ${run.version_number}` : "--"}</td>
               <td>{run?.images?.toLocaleString() ?? "--"}</td>
               <td title={row.group_name}>{row.status==='Comparison baseline' ? (variantLabels[row.model_package_arn]||row.registry) : row.group_name}</td>
-              <td>{row.metrics?.[metric]?.toFixed(4) ?? "Not measured"}</td>
+              <td>{scoreOf(row)?.toFixed(4) ?? "Not measured"}</td>
               <td>{row.metrics?.dataset?.validation_count?.toLocaleString() ?? "--"}</td>
             </tr>;
           })}</tbody>

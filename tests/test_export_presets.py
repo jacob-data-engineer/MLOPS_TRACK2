@@ -224,3 +224,9 @@ def test_the_watchers_own_file_cannot_be_reached_as_a_preset(settings_dir):
     with pytest.raises(HTTPException) as exc:
         save(mx.AUTO_FILE.removesuffix(".json"))
     assert exc.value.status_code == 422
+
+def test_highest_ranked_export_option_round_trip(settings_dir):
+    save('winner', highest_ranked_only=True, ranking_metric='recall')
+    got=mod.load_export_settings(mod.ExportSettingsRequest(name='winner'),session=None)['settings']
+    assert got['highest_ranked_only'] is True
+    assert got['ranking_metric']=='recall'
