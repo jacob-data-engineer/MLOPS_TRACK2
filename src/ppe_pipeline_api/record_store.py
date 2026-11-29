@@ -23,8 +23,8 @@ def enabled() -> bool:
     mode = os.getenv("TRACK2_RECORD_BACKEND", "dynamodb")
     if mode not in ("dynamodb", "postgres"):
         raise ValueError("Unknown TRACK2_RECORD_BACKEND")
-    if mode == "postgres" and not re.fullmatch(r"track2_dev(?:_[a-z0-9_]+)?", os.getenv("CATALOG_SCHEMA", "")):
-        raise ValueError("Postgres development records require an isolated track2_dev schema")
+    if mode == "postgres" and not re.fullmatch(r"track2_(?:dev(?:_[a-z0-9_]+)?|prod)", os.getenv("CATALOG_SCHEMA", "")):
+        raise ValueError("Postgres records require an isolated track2_dev or track2_prod schema")
     return mode == "postgres"
 
 

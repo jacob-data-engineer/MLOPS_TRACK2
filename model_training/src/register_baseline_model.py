@@ -82,8 +82,8 @@ def _write_baseline_lineage(generation: str, size: str, checkpoint: str, model_d
     }
     if os.environ.get("TRACK2_RECORD_BACKEND") == "postgres":
         namespace = os.environ["CATALOG_SCHEMA"]
-        if not namespace.startswith("track2_dev"):
-            raise ValueError("Development SQL namespace required")
+        if namespace != "track2_prod" and not namespace.startswith("track2_dev"):
+            raise ValueError("Isolated SQL namespace required")
         s3.put_object(Bucket=CONFIG.pipeline_bucket, Key=f"sql-outbox/{namespace}/training_lineage/{item['id']}.json",
                       Body=json.dumps(item).encode(), ContentType="application/json")
     else:

@@ -236,8 +236,8 @@ def _write_run_metadata(
 
     if os.environ.get("TRACK2_RECORD_BACKEND") == "postgres":
         namespace = os.environ["CATALOG_SCHEMA"]
-        if not namespace.startswith("track2_dev"):
-            raise ValueError("Development SQL namespace required")
+        if namespace != "track2_prod" and not namespace.startswith("track2_dev"):
+            raise ValueError("Isolated SQL namespace required")
         # An outbox avoids exposing private RDS to training builds. The SQL
         # worker imports each immutable record exactly once by object ETag.
         boto3.client("s3", region_name=region).put_object(

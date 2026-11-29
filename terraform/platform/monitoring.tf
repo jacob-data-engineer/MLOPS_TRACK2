@@ -40,6 +40,8 @@ resource "aws_lambda_function" "trigger_review" {
       REVIEW_QUEUE_TABLE = aws_dynamodb_table.review_queue.name
       NOTIFY_TOPIC_ARN   = aws_sns_topic.reviewer_notifications.arn
       REVIEW_APP_URL     = "http://${aws_instance.review_host.public_ip}:${var.review_app_port}/"
+      TRACK2_RECORD_BACKEND = "postgres"
+      CATALOG_SCHEMA       = "track2_prod"
     }
   }
 }

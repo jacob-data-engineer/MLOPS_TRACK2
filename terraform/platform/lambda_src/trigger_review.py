@@ -69,8 +69,8 @@ def handler(event, context):
             }
         if os.environ.get("TRACK2_RECORD_BACKEND") == "postgres":
             namespace = os.environ["CATALOG_SCHEMA"]
-            if not namespace.startswith("track2_dev"):
-                raise ValueError("Development SQL namespace required")
+            if namespace != "track2_prod" and not namespace.startswith("track2_dev"):
+                raise ValueError("Isolated SQL namespace required")
             s3.put_object(Bucket=BUCKET, Key=f"sql-outbox/{namespace}/review_queue/{review_id}.json",
                           Body=json.dumps(item).encode(), ContentType="application/json")
         else:

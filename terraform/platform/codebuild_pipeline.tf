@@ -154,6 +154,14 @@ resource "aws_codebuild_project" "run_pipeline" {
     compute_type                = "BUILD_GENERAL1_SMALL" # this job just calls the SageMaker API and polls; the real work runs elsewhere
     image                       = "aws/codebuild/standard:7.0"
     image_pull_credentials_type = "CODEBUILD"
+    environment_variable {
+      name  = "TRACK2_RECORD_BACKEND"
+      value = "postgres"
+    }
+    environment_variable {
+      name  = "CATALOG_SCHEMA"
+      value = "track2_prod"
+    }
   }
 }
 

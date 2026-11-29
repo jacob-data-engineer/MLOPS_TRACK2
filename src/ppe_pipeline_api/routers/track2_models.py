@@ -962,6 +962,15 @@ def stop_training(payload: StopTrainingRequest = StopTrainingRequest(),
     the slot, and until now nothing here could clear it -- the slot could
     be held for hours by something the app could see and not touch.
     """
+    from .. import record_store
+    if record_store.enabled():
+        if payload.include_foreign:
+            raise HTTPException(409, 'Other environments\' jobs cannot be stopped here.')
+        from ..chain.training_control import audits
+        own = [a for a in audits() if a.get('execution_arn') and a.get('status') not in t2.TERMINAL_EXECUTION_STATUSES]
+        if not own:
+            raise HTTPException(409, 'No running training job belongs to this environment.')
+        return stop_selected_training(StopSelectedRunRequest(run_id=own[0]['id']), session=session)
     progress = t2.get_training_progress()
     execution_arn = progress["execution_arn"] if progress and progress["status"] == "Executing" else None
     if execution_arn is None:

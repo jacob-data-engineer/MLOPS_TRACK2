@@ -44,12 +44,16 @@ else
 fi
 ENDPOINT_NAME="track2-yolo-multi-size-endpoint"
 if [ "$TRACK2_RECORD_BACKEND" = "postgres" ]; then
-  if [ "$APP_ROLE" != "dev" ] || [ "$PORT" != "8090" ]; then
-    echo >&2 "SQL cutover is authorized for development on 8090 only."
+  if [ "$APP_ROLE" = "dev" ] && [ "$PORT" = "8090" ] && [ "$CATALOG_SCHEMA" = "track2_dev" ]; then
+    ENDPOINT_NAME="track2-yolo-multi-size-endpoint-dev"
+  elif [ "$APP_ROLE" = "stable" ] && [ "$PORT" = "8501" ] && [ "$CATALOG_SCHEMA" = "track2_prod" ]; then
+    ENDPOINT_NAME="track2-yolo-multi-size-endpoint"
+  else
+    echo >&2 "SQL deployment requires the matching development or production schema and port."
     exit 1
   fi
+  APP_EXTERNAL_WORKER=true
   SKIP_LAMBDA=1
-  ENDPOINT_NAME="track2-yolo-multi-size-endpoint-dev"
 fi
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 # This folder's own stack -- nothing here reads the jurong-port state.
@@ -254,6 +258,16 @@ fi
 # alone. Two containers may now run side by side -- a stable one and a
 # development one -- which is why this is no longer a sweep of every
 # container from this repo.
+if [ "\$(docker inspect -f '{{.State.Running}}' $CONTAINER 2>/dev/null || true)" = "true" ]; then
+  docker exec $CONTAINER /app/.venv/bin/python -c "from ppe_pipeline_api.data import catalog_view as c; assert not c._rows(\"SELECT id FROM exports WHERE state IN ('building','stopping')\"), 'Wait for active exports before deployment'"
+fi
+if [ '$TRACK2_RECORD_BACKEND' = 'postgres' ]; then
+  docker run --rm --entrypoint /app/.venv/bin/python \\
+    -e AWS_REGION='$REGION' -e CATALOG_HOST='$CATALOG_HOST' \\
+    -e CATALOG_SECRET_ARN='$CATALOG_SECRET_ARN' -e CATALOG_SCHEMA='$CATALOG_SCHEMA' \\
+    -e TRACK2_RECORD_BACKEND=postgres $IMAGE \\
+    -c 'from ppe_pipeline_api import record_store; record_store.verify_ready()'
+fi
 #
 # The port is the right thing to key on. The failure that made this a
 # sweep in the first place was a deploy landing on a new container while

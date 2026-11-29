@@ -1,4 +1,4 @@
-"""Durable, development-only emergency stop for the training workflow."""
+"""Durable, environment-scoped emergency stop for the training workflow."""
 import uuid
 import time
 import threading
@@ -82,7 +82,7 @@ def sweep():
 
 def stop():
     if not record_store.enabled():
-        raise ValueError('Stop All is available only in the isolated SQL development environment.')
+        raise ValueError('Stop All is available only in the isolated SQL environment.')
     value={**KEY,'halted':True,'generation':uuid.uuid4().hex}
     record_store.Table(pc.TABLE_NAME).put_item(Item=value)  # Stop new work before any AWS calls.
     result=sweep()
@@ -94,7 +94,7 @@ def stop():
 @record_store.exclusive('baseline_comparison')
 def resume():
     if not record_store.enabled():
-        raise ValueError('Training control is available only in SQL development.')
+        raise ValueError('Training control is available only in SQL mode.')
     before=state()
     if not before.get('halted'): return before
     result=sweep()

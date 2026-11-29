@@ -591,7 +591,9 @@ resource "aws_cloudwatch_event_rule" "queue_tick" {
   name                = "${var.app_name}-queue-tick"
   description         = "Drains the pull queue so a queued sweep runs whether or not the app container is up."
   schedule_expression = "rate(2 minutes)"
-  state               = "ENABLED"
+  # SQL app workers now own both environments. The legacy DynamoDB tick
+  # must not consume old queues or replay schedules after production cutover.
+  state               = "DISABLED"
 }
 
 resource "aws_cloudwatch_event_target" "queue_tick" {

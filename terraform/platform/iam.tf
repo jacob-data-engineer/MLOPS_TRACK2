@@ -464,6 +464,12 @@ data "aws_iam_policy_document" "review_trigger_lambda_permissions" {
     resources = [aws_dynamodb_table.review_queue.arn]
   }
   statement {
+    sid       = "WriteProductionSqlOutbox"
+    effect    = "Allow"
+    actions   = ["s3:PutObject"]
+    resources = ["${aws_s3_bucket.pipeline.arn}/sql-outbox/track2_prod/review_queue/*"]
+  }
+  statement {
     sid       = "NotifyReviewers"
     effect    = "Allow"
     actions   = ["sns:Publish"]

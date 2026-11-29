@@ -86,7 +86,7 @@ YOLO_GENERATIONS = tuple(GENERATION_SIZES)
 
 # The one shared, always-on endpoint hosting all four sizes as separate
 # Inference Components -- see model_training/src/deploy_inference_component.py.
-_SQL_DEV_SUFFIX = "-dev" if os.environ.get("TRACK2_RECORD_BACKEND") == "postgres" else ""
+_SQL_DEV_SUFFIX = "-dev" if os.environ.get("TRACK2_RECORD_BACKEND") == "postgres" and os.environ.get("CATALOG_SCHEMA", "").startswith("track2_dev") else ""
 MULTI_SIZE_ENDPOINT_NAME = os.environ.get("MULTI_SIZE_ENDPOINT_NAME", "track2-yolo-multi-size-endpoint" + _SQL_DEV_SUFFIX)
 MULTI_SIZE_ENDPOINT_CONFIG_NAME = os.environ.get("MULTI_SIZE_ENDPOINT_CONFIG_NAME", "track2-yolo-multi-size-config" + _SQL_DEV_SUFFIX)
 MULTI_SIZE_VARIANT_NAME = os.environ.get("MULTI_SIZE_VARIANT_NAME", "AllSizes")
@@ -3680,6 +3680,8 @@ def stop_foreign_gpu_jobs() -> dict:
     Returns what happened, per job. Never raises: one job refusing must
     not hide the others that stopped.
     """
+    if record_store.enabled():
+        return {"stopped": [], "problems": ["Other environments' GPU jobs cannot be stopped here."]}
     out: dict = {"stopped": [], "problems": []}
     for job in get_gpu_resource_usage():
         if job.get("own_pipeline"):

@@ -176,46 +176,8 @@ def test_nothing_executing_but_something_foreign_says_so():
     assert "was not started here" in code
 
 
-# --- the dialog ---------------------------------------------------------------------------
-
-def _page() -> str:
-    return PAGE.read_text(encoding="utf-8")
-
-
-def test_the_button_asks_before_it_stops_anything():
-    code = _page()
-    assert "onClick={() => { setAlsoForeign(false); setStopOpen(true); }}" in code
-    assert "<ConfirmDialog" in code
-
-
-def test_the_dialog_names_each_foreign_job():
-    code = " ".join(_page().split())
-    assert "{foreignGpuJobs.map((j) => (" in code
-    assert "{j.name}" in code
-
-
-def test_the_harsher_choice_is_in_the_same_dialog():
-    """Not a second control somewhere else."""
-    code = " ".join(_page().split())
-    assert "checked={alsoForeign}" in code
-    assert "another system." in code
-
-
-def test_the_escalation_is_off_every_time_it_opens():
-    """Reopening with the previous answer still ticked is how somebody
-    stops a stranger's job by accident."""
-    code = _page()
-    assert "setAlsoForeign(false); setStopOpen(true);" in code
-
-
-def test_the_dialog_says_what_is_not_touched():
-    code = " ".join(_page().split())
-    assert "Nothing else is touched." in code
-    assert "the training queue keeps its entries" in code
-
-
-def test_the_button_is_reachable_when_only_a_foreign_job_holds_the_gpu():
-    """It was greyed out in exactly the state where stopping matters
-    most."""
-    code = " ".join(_page().split())
-    assert "!data.gpu_jobs.some((j) => !j.own_pipeline)" in code
+# The UI now uses selected-run stopping rather than account-wide escalation.
+def test_page_uses_selected_run_stop_without_foreign_escalation():
+    code = PAGE.read_text(encoding="utf-8")
+    assert "StopTrainingButton" in code
+    assert "setAlsoForeign" not in code

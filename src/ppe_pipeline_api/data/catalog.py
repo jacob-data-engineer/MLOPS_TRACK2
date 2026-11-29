@@ -316,7 +316,7 @@ def connect(timeout=15):
     conn = pg8000.dbapi.connect(host=HOST, port=5432, database=DATABASE, user=user,
                                 password=password, ssl_context=context, timeout=timeout)
     schema = os.environ.get("CATALOG_SCHEMA", "public")
-    if not re.fullmatch(r"public|track2_dev(?:_[a-z0-9_]+)?", schema):
+    if not re.fullmatch(r"public|track2_(?:dev(?:_[a-z0-9_]+)?|prod)", schema):
         conn.close()
         raise ValueError("Invalid catalog schema")
     cur = conn.cursor()
