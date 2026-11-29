@@ -37,7 +37,7 @@ export function Track2DataPrepPage() {
   return (
     <div>
       {/* File controls only; scheduling lives on Multi-Auto Training. */}
-      <div className="sticky top-0 z-30 -mx-4 -mt-6 mb-4 border-b border-hairline bg-page px-4 pb-2 pt-6 md:-mx-8 md:-mt-8 md:px-8 md:pt-8">
+      <div className="sticky z-30 -mx-4 mb-4 border-b border-hairline bg-page px-4 pb-2 md:-mx-8 md:px-8" style={{top:"var(--stale-banner-h, 0px)"}}>
         <h1 className="mb-1 flex items-center gap-2 text-xl font-semibold text-ink">
           <Database size={20} className="text-accent" strokeWidth={2} />
           Track2 Data Preparation
