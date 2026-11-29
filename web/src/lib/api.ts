@@ -1372,6 +1372,7 @@ export function getTrack2Metrics(): Promise<{ rows: Track2MetricsRow[] }> {
  * is its own call, so loading a preset named after something else cannot
  * quietly start writing to a shared bucket on a watch. */
 export interface Track2ExportSettings {
+  experiment_auto_enabled?:boolean; experiment_include_variants?:boolean; experiment_include_baseline?:boolean;
   highest_ranked_only?:boolean; ranking_metric?:string;
   page_state?: Record<string,unknown>;
   package_options?: ModelPackageOptions | null;

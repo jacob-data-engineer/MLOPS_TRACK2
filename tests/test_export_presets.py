@@ -230,3 +230,14 @@ def test_highest_ranked_export_option_round_trip(settings_dir):
     got=mod.load_export_settings(mod.ExportSettingsRequest(name='winner'),session=None)['settings']
     assert got['highest_ranked_only'] is True
     assert got['ranking_metric']=='recall'
+
+
+def test_experiment_auto_options_round_trip(settings_dir):
+    save("experiment", experiment_auto_enabled=True, experiment_include_variants=False,
+         experiment_include_baseline=True, highest_ranked_only=True, ranking_metric="recall")
+    got = mod.load_export_settings(mod.ExportSettingsRequest(name="experiment"), session=None)["settings"]
+    assert got["experiment_auto_enabled"] is True
+    assert got["experiment_include_variants"] is False
+    assert got["experiment_include_baseline"] is True
+    assert got["highest_ranked_only"] is True
+    assert got["ranking_metric"] == "recall"

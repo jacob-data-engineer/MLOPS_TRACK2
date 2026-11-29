@@ -185,6 +185,9 @@ class PackageOptions(BaseModel):
 
 
 class ExportSettings(BaseModel):
+    experiment_auto_enabled: bool | None = None
+    experiment_include_variants: bool | None = None
+    experiment_include_baseline: bool | None = None
     highest_ranked_only: bool = False
     ranking_metric: Literal["mAP50-95", "mAP50", "precision", "recall", "f1", "accuracy"] = "mAP50-95"
     page_state: dict = {}
