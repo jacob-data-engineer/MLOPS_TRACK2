@@ -124,6 +124,7 @@ def test_the_rule_watches_the_apps_own_pipeline():
     assert "pipeline/track2-yolo-open-training-pipeline" in tf
 
 
-def test_the_page_offers_the_ticks_and_marks_kiv():
+def test_the_page_offers_available_ticks_and_hides_kiv():
     page = (ROOT / "web" / "src" / "routes" / "Track2NotificationsPage.tsx").read_text(encoding="utf-8")
-    assert "setTrack2NotificationEvents" in page and "KIV" in page
+    assert "setTrack2NotificationEvents" in page
+    assert "events.filter((ev) => !ev.kiv)" in page

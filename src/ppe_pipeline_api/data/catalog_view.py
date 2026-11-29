@@ -748,12 +748,46 @@ def reconcile_exports():
         cur.execute("UPDATE exports SET state='failed', finished_at=now(), updated_at=now(), "
                     "stage='Interrupted; retry export', error=%s "
                     "WHERE state IN ('building','stopping') "
-                    "AND COALESCE(updated_at, created_at) < now() - interval '10 minutes'",
+                    "AND COALESCE(updated_at, created_at) < now() - interval '10 minutes' RETURNING id",
                     ('Export worker stopped responding. Output may be incomplete; retry the export into a new destination.',))
+        interrupted = cur.fetchall()
         conn.commit()
-        return cur.rowcount
+        for row in interrupted:
+            _notify_export(row[0])
+        return len(interrupted)
     finally:
         conn.close()
+
+
+def _notify_export(export_id: str, *, started: bool = False):
+    """Report persisted export state; email failures never fail an export."""
+    try:
+        from .. import notify
+        rows = _rows("SELECT * FROM exports WHERE id = %s", (export_id,))
+        if not rows:
+            return
+        row = rows[0]
+        state = row['state']
+        if not started and state not in ('ready', 'partial', 'failed', 'cancelled'):
+            return
+        result = 'started' if started else {'ready': 'completed', 'partial': 'incomplete',
+                                          'failed': 'failed', 'cancelled': 'stopped'}[state]
+        events = ['export_started' if started else 'export_finished']
+        if not started and state in ('failed', 'partial'):
+            events.append('error')
+        lines = [f"Export {result}: {row['label']}", f"Export ID: {export_id}",
+                 f"Format: {row.get('format') or 'zip'}",
+                 f"S3 location: {row.get('zip_uri') or row.get('destination_uri') or 'Pending'}"]
+        if not started:
+            lines += [f"Files: {row.get('files') or 0}", f"Bytes: {row.get('bytes') or 0}",
+                      f"Missing files: {row.get('missing') or 0}"]
+            if state not in ('ready', 'partial'):
+                lines.append('Output is not ready to use.')
+        if row.get('error'):
+            lines.append(f"Details: {row['error']}")
+        notify.publish(f"Track2 export {result}: {row['label']}", '\n'.join(lines), events)
+    except Exception as exc:
+        print(f"Export {export_id}: notification failed: {exc}")
 
 
 def _run_export(*args):
@@ -769,10 +803,12 @@ def _run_export(*args):
     watcher = threading.Thread(target=heartbeat, name=f'export-heartbeat-{export_id}', daemon=True)
     watcher.start()
     try:
+        _notify_export(export_id, started=True)
         _build(*args)
     finally:
         stopped.set()
         watcher.join(timeout=5)
+        _notify_export(export_id)
 
 
 def start_export(kind: str, ident: str, *, destination: str = "local",

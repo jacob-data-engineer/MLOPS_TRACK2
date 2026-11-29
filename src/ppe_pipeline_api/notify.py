@@ -29,6 +29,8 @@ import os
 EVENTS = {
     "training_started": "Training started",
     "training_ended": "Training ended (completed, stopped or failed)",
+    "export_started": "Export started",
+    "export_finished": "Export finished (completed, incomplete, stopped or failed)",
     "error": "Errors (a failed run, a failed pull, a retrain chain that stopped)",
     "evaluation_metrics": "Evaluation metrics",
 }

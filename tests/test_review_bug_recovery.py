@@ -58,11 +58,15 @@ def test_saving_schedule_does_not_run_just_passed_slot(monkeypatch):
 
 def test_reconcile_only_expires_stale_unfinished_exports(monkeypatch):
     statements, events = [], []
-    cursor = SimpleNamespace(execute=lambda sql, params: statements.append((sql, params)), rowcount=2)
+    cursor = SimpleNamespace(execute=lambda sql, params: statements.append((sql, params)), rowcount=2,
+                             fetchall=lambda: [('export-a',), ('export-b',)])
+    notified = []
+    monkeypatch.setattr(cv, '_notify_export', lambda ident: notified.append(ident))
     conn = SimpleNamespace(cursor=lambda: cursor, commit=lambda: events.append('commit'), close=lambda: events.append('close'))
     monkeypatch.setattr(cv.catalog, 'ensure_schema_once', lambda: None)
     monkeypatch.setattr(cv.catalog, 'connect', lambda: conn)
     assert cv.reconcile_exports() == 2
+    assert notified == ['export-a', 'export-b']
     sql, params = statements[0]
     assert "state IN ('building','stopping')" in sql
     assert "COALESCE(updated_at, created_at) < now() - interval '10 minutes'" in sql
@@ -71,6 +75,7 @@ def test_reconcile_only_expires_stale_unfinished_exports(monkeypatch):
 
 
 def test_export_owner_heartbeat_stops_when_build_finishes(monkeypatch):
+    monkeypatch.setattr(cv, '_notify_export', lambda *a, **kw: None)
     beat = threading.Event()
     real_event = threading.Event
     class FastEvent:

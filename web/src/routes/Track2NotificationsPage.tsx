@@ -128,7 +128,7 @@ export function Track2NotificationsPage() {
       </h1>
       <p className="mb-6 max-w-3xl text-sm text-ink-secondary">
         Email subscribers, and what each one is told about: training
-        starting, training ending, and errors. Drift review alerts, weights
+        starting and ending, exports starting and finishing, and errors. Drift review alerts, weights
         approved and pull summaries still go to everyone.
       </p>
 
