@@ -56,9 +56,27 @@ def verify_restored_clone():
             counts[table] = cur.fetchone()[0]
             cur.execute("SELECT a.attname FROM pg_index i JOIN pg_attribute a ON a.attrelid=i.indrelid AND a.attnum=ANY(i.indkey) WHERE i.indrelid=%s::regclass AND i.indisprimary ORDER BY a.attnum", ('track2_dev.'+table,))
             keys = [row[0] for row in cur.fetchall()]
-            if not keys:raise ValueError(f'No verification key: {table}')
-            join = ' AND '.join(f's."{k}"=d."{k}"' for k in keys)
-            cur.execute(f'SELECT count(*) FROM track2_dev.{table} s FULL JOIN {table} d ON {join} WHERE to_jsonb(s) IS DISTINCT FROM to_jsonb(d)')
+            if not keys:
+                cur.execute('''SELECT array_agg(a.attname ORDER BY k.n)
+                    FROM pg_index i
+                    JOIN LATERAL unnest(i.indkey) WITH ORDINALITY k(attnum,n) ON k.n<=i.indnkeyatts
+                    JOIN pg_attribute a ON a.attrelid=i.indrelid AND a.attnum=k.attnum
+                    WHERE i.indrelid=%s::regclass AND i.indisunique AND i.indisvalid
+                      AND i.indpred IS NULL AND i.indexprs IS NULL
+                    GROUP BY i.indexrelid HAVING bool_and(a.attnotnull) LIMIT 1''', ('track2_dev.'+table,))
+                unique = cur.fetchone()
+                keys = list(unique[0]) if unique else []
+            if keys:
+                join = ' AND '.join(f's."{k}"=d."{k}"' for k in keys)
+                cur.execute(f'SELECT count(*) FROM track2_dev.{table} s FULL JOIN {table} d ON {join} WHERE to_jsonb(s) IS DISTINCT FROM to_jsonb(d)')
+            else:
+                # Membership tables may use unique indexes rather than primary keys.
+                # EXCEPT ALL also verifies duplicate multiplicity and NULL values.
+                cur.execute(f'''SELECT count(*) FROM (
+                    (SELECT * FROM track2_dev.{table} EXCEPT ALL SELECT * FROM {table})
+                    UNION ALL
+                    (SELECT * FROM {table} EXCEPT ALL SELECT * FROM track2_dev.{table})
+                ) differences''')
             if cur.fetchone()[0]:raise RuntimeError(f'Payload mismatch: {table}')
             print(json.dumps({'verified':table,'rows':counts[table]}),flush=True)
         from ..record_store import plain, encode
