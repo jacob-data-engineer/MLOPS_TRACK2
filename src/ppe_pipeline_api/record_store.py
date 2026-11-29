@@ -188,7 +188,7 @@ class Table:
 
     def _lock(self, cur, key):
         lock = json.dumps([self.sql, *key], separators=(",", ":"))
-        cur.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s,0))", (lock,))
+        cur.execute("SELECT pg_advisory_xact_lock(hashtextextended(current_schema() || ':' || %s,0))", (lock,))
 
     def _read(self, cur, key):
         cur.execute(f"SELECT payload FROM {self.sql} WHERE pk=%s AND sk=%s "
@@ -383,7 +383,7 @@ class Batch:
         locks = [json.dumps([self.table.sql, *self.table.key(item)], separators=(',', ':')) for item in items]
         with contextlib.closing(connection()) as conn:
             cur = conn.cursor()
-            cur.execute('SELECT pg_advisory_xact_lock(hashtextextended(value,0)) '
+            cur.execute("SELECT pg_advisory_xact_lock(hashtextextended(current_schema() || ':' || value,0)) "
                         'FROM jsonb_array_elements_text(%s::jsonb) WITH ORDINALITY ORDER BY ordinality', (json.dumps(locks),))
             cur.execute(f'INSERT INTO {self.table.sql} (pk,sk,payload,record_type,file_name,expires_at) '
                         'SELECT pk,sk,payload,record_type,file_name,expires_at FROM jsonb_to_recordset(%s::jsonb) '

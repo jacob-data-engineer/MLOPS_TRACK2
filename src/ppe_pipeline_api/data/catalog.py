@@ -351,7 +351,7 @@ def ensure_schema(report: bool = True) -> dict:
         # version 7, both applied 8, and the second failed recording it
         # (2026-11-16, production start-up). Released when the connection
         # closes, whatever happens.
-        cur.execute("SELECT pg_advisory_lock(%s)", (SCHEMA_LOCK,))
+        cur.execute("SELECT pg_advisory_lock(hashtextextended(current_schema() || ':schema', %s))", (SCHEMA_LOCK,))
         for statement in SCHEMA:
             cur.execute(statement)
         cur.execute("INSERT INTO schema_version (version) VALUES (1) "

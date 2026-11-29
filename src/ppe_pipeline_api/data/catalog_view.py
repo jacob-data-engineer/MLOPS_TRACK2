@@ -89,7 +89,7 @@ def reserve_experiment_number(ident):
     conn = catalog.connect()
     try:
         cur = conn.cursor()
-        cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", ('experiment-'+ident,))
+        cur.execute("SELECT pg_advisory_xact_lock(hashtextextended(current_schema() || ':' || %s,0))", ('experiment-'+ident,))
         cur.execute("INSERT INTO run_number_registry(run_id) SELECT %s WHERE NOT EXISTS "
                     "(SELECT 1 FROM run_number_registry WHERE run_id=%s)", ('experiment-'+ident, 'experiment-'+ident))
         cur.execute("SELECT run_number FROM run_number_registry WHERE run_id=%s", ('experiment-'+ident,))
