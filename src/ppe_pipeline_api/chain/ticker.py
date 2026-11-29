@@ -167,6 +167,11 @@ async def queue_poll_loop() -> None:
         except Exception as exc:
             print(f"Scheduled model export check failed: {exc}")
         try:
+            from . import experiment_auto_export
+            await asyncio.to_thread(experiment_auto_export.check)
+        except Exception as exc:
+            print(f"Experiment auto export check failed: {exc}")
+        try:
             from ..data import catalog_view, catalog
             if catalog.configured():
                 await asyncio.to_thread(catalog_view.reconcile_exports)

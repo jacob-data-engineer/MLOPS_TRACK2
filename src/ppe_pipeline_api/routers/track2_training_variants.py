@@ -7,6 +7,37 @@ from ..auth import require_session
 from ..chain import training_variants as e
 
 router=APIRouter()
+class AutoExportOptions(BaseModel):
+    model_config=ConfigDict(extra='forbid')
+    include_model: bool = True
+    include_images: bool = True
+    include_metadata: bool = True
+    metadata_groups: list[str] | None = None
+    format: Literal['zip', 'folder'] = 'zip'
+    compression: Literal['none', 'low', 'medium', 'maximum'] = 'none'
+
+class AutoExportPlan(BaseModel):
+    model_config=ConfigDict(extra='forbid')
+    enabled: bool = False
+    bucket: str = ''
+    prefix: str = ''
+    include_variants: bool = True
+    include_baseline: bool = True
+    package_options: AutoExportOptions = Field(default_factory=AutoExportOptions)
+
+@router.get('/auto-export')
+def auto_export_settings(session=Depends(require_session)):
+    from ..chain import experiment_auto_export as ae
+    return ae.status()
+
+@router.put('/auto-export')
+def save_auto_export(payload:AutoExportPlan,session=Depends(require_session)):
+    from ..chain import experiment_auto_export as ae
+    result=call(lambda:ae.save(payload.model_dump()))
+    if result.get('started') is False:
+        raise HTTPException(409,'The export watcher is busy. Try saving again shortly.')
+    return result
+
 class Variant(BaseModel):
     model_config=ConfigDict(extra='forbid')
     name:str=Field(min_length=1,max_length=100)

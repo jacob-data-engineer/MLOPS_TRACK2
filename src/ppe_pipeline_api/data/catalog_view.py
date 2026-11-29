@@ -814,11 +814,16 @@ def _run_export(*args):
 def start_export(kind: str, ident: str, *, destination: str = "local",
                  bucket: str = "", prefix: str = "", format: str | None = None,
                  include_metadata: bool = False, include_images: bool = True, include_model: bool = False,
-                 metadata_groups: list[str] | None = None, model_package_arn: str = "", model_package_arns: list[str] | None = None, compression: str = "none") -> dict:
+                 metadata_groups: list[str] | None = None, model_package_arn: str = "", model_package_arns: list[str] | None = None, compression: str = "none", idempotency_key: str = "") -> dict:
     """Start building a zip of a run or a dataset version. Returns at once;
     `exports()` shows its progress."""
     if kind not in ("run", "version", "experiment"):
         raise ValueError("Export a run or a dataset version.")
+    export_id = hashlib.sha256(idempotency_key.encode()).hexdigest()[:24] if idempotency_key else uuid.uuid4().hex[:12]
+    if idempotency_key:
+        existing = _rows('SELECT id, label, state FROM exports WHERE id=%s', (export_id,))
+        if existing:
+            return existing[0]
     bucket, prefix = _destination(destination, bucket, prefix)
     format = format or ("zip" if destination == "local" else "folder")
     if format not in ("zip", "folder") or (destination == "local" and format != "zip"):
@@ -889,15 +894,15 @@ def start_export(kind: str, ident: str, *, destination: str = "local",
         raise ValueError("Nothing to export: no files are recorded for it.")
     if not _building.acquire(blocking=False):
         raise ValueError("Two exports are already building; try again when one finishes.")
-    export_id = uuid.uuid4().hex[:12]
     if metadata:
         metadata["export_id"] = export_id
     try:
         conn = catalog.connect()
         try:
-            conn.cursor().execute(
+            cursor = conn.cursor()
+            cursor.execute(
                 "INSERT INTO exports (id, version_id, run_id, label, state, files, destination, destination_uri, format, options, updated_at)"
-                " VALUES (%s, %s, %s, %s, 'building', %s, %s, %s, %s, %s::jsonb, now())",
+                " VALUES (%s, %s, %s, %s, 'building', %s, %s, %s, %s, %s::jsonb, now()) ON CONFLICT (id) DO NOTHING",
                 (export_id, experiment["dataset"] if experiment else ident if kind == "version" else None,
                  ident if kind == "run" else None, label,
                  sum(1 for path, _, _ in entries if path), destination,
@@ -906,6 +911,10 @@ def start_export(kind: str, ident: str, *, destination: str = "local",
                              'include_model': include_model, 'metadata_groups': metadata_groups,
                              'experiment_id': ident if experiment else None, 'model_package_arns': model_package_arns, 'model_package_arn': model_package_arn})))
             conn.commit()
+            if idempotency_key and cursor.rowcount == 0:
+                existing = _rows('SELECT id, label, state FROM exports WHERE id=%s', (export_id,))[0]
+                _building.release()
+                return existing
         finally:
             conn.close()
     except Exception:

@@ -27,6 +27,16 @@ export interface VariantRunRecord {
   comparison?:RunComparisonSummary['comparison'];
 }
 export function listTrainingVariantDrafts():Promise<{drafts:TrainingVariantDraft[]}>{return apiGet('/track2/training-variants/drafts');}
+export interface ExperimentAutoExportPlan {
+  enabled:boolean; bucket?:string; prefix?:string; include_variants?:boolean; include_baseline?:boolean;
+  package_options?:ModelPackageOptions; enabled_at?:string;
+  last_result?:{run_number?:number;export_id?:string;state:string;destination_uri?:string;error?:string;stage?:string;processed_files?:number;total_files?:number};
+}
+export function getExperimentAutoExport():Promise<ExperimentAutoExportPlan>{return apiGet('/track2/training-variants/auto-export');}
+export function saveExperimentAutoExport(plan:ExperimentAutoExportPlan):Promise<ExperimentAutoExportPlan>{
+  const {enabled,bucket='',prefix='',include_variants=true,include_baseline=true,package_options}=plan;
+  return apiPut('/track2/training-variants/auto-export',{enabled,bucket,prefix,include_variants,include_baseline,package_options});
+}
 export function saveTrainingVariantDraft(payload:Omit<TrainingVariantDraft,'id'>):Promise<TrainingVariantDraft>{return apiPut('/track2/training-variants/drafts',payload);}
 export function listVariantRuns():Promise<{runs:VariantRunRecord[];preparations?:PendingPreparation[]}>{return apiGet('/track2/training-variants');}
 export function startVariantRun(payload:unknown):Promise<VariantRunRecord>{return apiPost('/track2/training-variants',payload);}
