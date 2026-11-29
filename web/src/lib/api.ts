@@ -4242,8 +4242,36 @@ export interface PackageSizeEstimate {
   missing_files?: number; changed_files?: number; check_failed_files?: number;
   unavailable_files?: {path: string; uri: string; reason: string; role: string}[];
 }
-export function estimateTrack2CatalogExport(kind: "run" | "version" | "experiment", id: string, options: CatalogExportDestination, signal?: AbortSignal): Promise<PackageSizeEstimate> {
-  return request("/track2/catalog/exports/estimate", {method:"POST",body:JSON.stringify({kind, id, ...options}),signal});
+export interface PackageReviewProgress {stage: string; completed: number; total: number | null; percent: number | null}
+export async function estimateTrack2CatalogExport(kind: "run" | "version" | "experiment", id: string, options: CatalogExportDestination, signal?: AbortSignal, onProgress?: (progress: PackageReviewProgress) => void): Promise<PackageSizeEstimate> {
+  if (!onProgress) return request("/track2/catalog/exports/estimate", {method:"POST",body:JSON.stringify({kind, id, ...options}),signal});
+  const headers = new Headers({'Content-Type':'application/json'});
+  if (authToken) headers.set('Authorization', `Bearer ${authToken}`);
+  const response = await fetch(`${API_BASE_URL}/track2/catalog/exports/estimate/progress`, {method:'POST',headers,body:JSON.stringify({kind,id,...options}),signal});
+  if (!response.ok) {
+    if (response.status === 401) void confirmSessionIsDead();
+    const error = await response.json().catch(()=>({}));
+    throw new ApiError(response.status,error.detail || 'Package review could not start.');
+  }
+  if (!response.body) throw new ApiError(500,'No package review progress stream returned.');
+  const reader=response.body.getReader(), decoder=new TextDecoder();
+  let buffer='';
+  try {
+    while(true) {
+      const {done,value}=await reader.read();
+      buffer+=decoder.decode(value,{stream:!done});
+      const lines=buffer.split('\n');buffer=lines.pop() ?? '';
+      for(const line of lines) {
+        if(!line.trim()) continue;
+        const event=JSON.parse(line);
+        if(event.type==='progress') onProgress(event);
+        if(event.type==='complete') return event.result as PackageSizeEstimate;
+        if(event.type==='error') throw new ApiError(500,event.detail);
+      }
+      if(done) break;
+    }
+    throw new ApiError(500,'Package review connection ended before completion. Please retry. No export was started.');
+  } finally {await reader.cancel().catch(()=>{});reader.releaseLock();}
 }
 
 export function startTrack2CatalogExport(kind: "run" | "version" | "experiment", id: string,

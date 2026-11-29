@@ -1,3 +1,4 @@
+import {PageLoadingIndicator} from "./PageLoadingIndicator";
 import {PageSaveBar} from "./PageSaveBar";
 import {
   BarChart3,
@@ -367,6 +368,7 @@ export function Layout() {
         <Track2CompletionNotices />
 
         <div className="mx-auto w-full min-w-0 px-4 py-6 md:px-8 md:py-8">
+          <PageLoadingIndicator />
           {/* Keyed by path so navigating away clears a failure: a latched
               boundary would make every page after a broken one look
               broken too. */}

@@ -12,13 +12,14 @@ def validate(value):
     return value
 
 
-def projections(wanted, keys, sizes, s3):
+def projections(wanted, keys, sizes, s3, progress=None):
     """Sample at most 24 files, 192 KiB each, with conditional range reads.
 
     Group by suffix and size band. Extrapolate measured DEFLATE ratios within
     each group. Generated files are budgeted separately without assuming savings.
     Failure to sample any group makes compressed totals unknown, never zero.
     """
+    report = progress or (lambda *args: None)
     groups = {}
     for (path, _, _), key in zip(wanted, keys):
         size = sizes[key]
@@ -28,6 +29,8 @@ def projections(wanted, keys, sizes, s3):
         groups.setdefault(group, []).append((key, size))
     if len(groups) > 12:
         return None, 0, 0
+    sample_total = sum(min(2, len(set(members))) for members in groups.values())
+    report('Sampling ZIP compression', 0, sample_total)
     totals = {name: 0 for name in LEVELS if name != 'none'}
     sampled_bytes = sampled_files = 0
     try:
@@ -37,7 +40,10 @@ def projections(wanted, keys, sizes, s3):
             measured = {name: 0 for name in totals}
             source = 0
             for (uri, stored, expected), size in samples:
+                report('Sampling ZIP compression', sampled_files, sample_total)
                 if size == 0:
+                    sampled_files += 1
+                    report('Sampling ZIP compression', sampled_files, sample_total)
                     continue
                 target = stored or uri
                 bucket, key = target.removeprefix('s3://').split('/', 1)
@@ -64,6 +70,7 @@ def projections(wanted, keys, sizes, s3):
                         compressor = zlib.compressobj(LEVELS[name], zlib.DEFLATED, -15)
                         measured[name] += len(compressor.compress(data) + compressor.flush())
                 sampled_files += 1
+                report('Sampling ZIP compression', sampled_files, sample_total)
             sampled_bytes += source
             total = sum(size for _, size in members)
             for name in totals:

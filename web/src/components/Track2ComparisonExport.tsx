@@ -59,6 +59,7 @@ export function Track2ComparisonExport({ rows, runs, browseAll = false, autoSele
   const [busy, setBusy] = useState(false);
   const [allowPartial, setAllowPartial] = useState(false);
   const [reviewStage, setReviewStage] = useState("");
+  const [reviewPercent, setReviewPercent] = useState<number | undefined>(undefined);
   const reviewController = useRef<AbortController | null>(null);
   useEffect(() => () => reviewController.current?.abort("cancelled"), []);
   const [running, setRunning] = useState(false);
@@ -118,8 +119,12 @@ export function Track2ComparisonExport({ rows, runs, browseAll = false, autoSele
     const controller = new AbortController();
     reviewController.current?.abort("cancelled"); reviewController.current = controller;
     const signal = controller.signal;
+    const reviewProgress = (p: {stage:string; completed:number; total:number|null; percent:number|null}) => {
+      setReviewStage(`${p.stage}${p.total ? ` (${p.completed} / ${p.total})` : ''}`);
+      setReviewPercent(p.percent ?? undefined);
+    };
     const timeout = window.setTimeout(() => controller.abort("timeout"), 180000);
-    setBusy(true); setAllowPartial(false); setPreview([]); setError(""); setNotes([]); setReviewStage("Checking selected packages...");
+    setBusy(true); setReviewPercent(undefined); setAllowPartial(false); setPreview([]); setError(""); setNotes([]); setReviewStage("Checking selected packages...");
     try {
       const targets: Target[] = []; const warnings: string[] = [];
       for (const row of ranked.filter(r => arns.includes(r.model_package_arn))) {
@@ -129,7 +134,7 @@ export function Track2ComparisonExport({ rows, runs, browseAll = false, autoSele
           const estimate = await estimateTrack2CatalogExport("experiment", experimentId, {...destination,
             format: destination.destination === "local" ? "zip" : destination.format,
             include_images: images, include_model: model, include_metadata: metadata,
-            metadata_groups: groups, model_package_arns: arns}, signal);
+            metadata_groups: groups, model_package_arns: arns}, signal, reviewProgress);
           targets.push({row,run,estimate}); break;
         }
 
@@ -152,7 +157,7 @@ export function Track2ComparisonExport({ rows, runs, browseAll = false, autoSele
           target.estimate = await estimateTrack2CatalogExport("run", run.run_id, {...destination,
             format: destination.destination === "local" ? "zip" : destination.format,
             include_images: images, include_model: model, include_metadata: metadata,
-            metadata_groups: groups, model_package_arn: row.model_package_arn}, signal);
+            metadata_groups: groups, model_package_arn: row.model_package_arn}, signal, reviewProgress);
         } catch (e) {
           if (signal.aborted) throw e;
           throw new Error(`Run ${run.run_number}: package review could not finish. ${message(e)}`);
@@ -303,7 +308,7 @@ export function Track2ComparisonExport({ rows, runs, browseAll = false, autoSele
       <p className="text-xs text-muted">Package options are saved with the named file using Save at the top of this page.</p>
     </fieldset>
     {busy && <div role="status" className="space-y-2 rounded border border-hairline p-3 text-xs">
-      <ExportWorkBar label={reviewStage} />
+      <ExportWorkBar label={reviewStage} percent={reviewPercent} /><p className="text-ink-muted">Percentage shows the current review stage. File checks and compression sampling are measured separately.</p>
       <button type="button" className={button} onClick={() => reviewController.current?.abort("cancelled")}>Cancel review</button>
     </div>}
     {notes.map((note, i) => <p className="text-xs" key={i}>{note}</p>)}

@@ -143,6 +143,14 @@ def export_run_weights(run_id: str, payload: WeightsExportRequest, session=Depen
         metadata_groups=payload.metadata_groups))
 
 
+@router.post("/exports/estimate/progress")
+def review_export_progress(payload: ExportRequest, session=Depends(require_session)):
+    from ..data.export_review_stream import review_response
+    options = payload.model_dump()
+    options['ident'] = options.pop('id')
+    return review_response(options)
+
+
 @router.post("/exports/estimate")
 def estimate_export(payload: ExportRequest, session=Depends(require_session)) -> dict:
     from ..data import export_estimate

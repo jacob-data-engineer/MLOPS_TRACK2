@@ -2,6 +2,7 @@
 from concurrent.futures import ThreadPoolExecutor
 import json
 import math
+import threading
 from botocore.exceptions import ClientError
 
 from . import catalog_view as cv, catalog_metadata
@@ -10,7 +11,9 @@ from .. import storage
 
 def estimate(kind, ident, *, destination="local", bucket="", prefix="", format=None,
              include_images=True, include_model=False, include_metadata=False,
-             metadata_groups=None, model_package_arn="", model_package_arns=None, compression="none"):
+             metadata_groups=None, model_package_arn="", model_package_arns=None, compression="none", progress=None):
+    report = progress or (lambda *args: None)
+    report('Preparing file inventory', 0, None)
     if kind not in ("run", "version", "experiment"):
         raise ValueError("Export a run or a dataset version.")
     format = format or ("zip" if destination == "local" else "folder")
@@ -76,8 +79,19 @@ def estimate(kind, ident, *, destination="local", bucket="", prefix="", format=N
 
     keys = [(uri, row.get("stored", ""), row.get("stored_etag", "")) for _, uri, row in wanted]
     unique = list(dict.fromkeys(keys))
+    completed = 0
+    progress_lock = threading.Lock()
+    def measured_size(key):
+        nonlocal completed
+        with progress_lock:
+            report('Checking source file sizes and availability', completed, len(unique))
+        value = size(key)
+        with progress_lock:
+            completed += 1
+            report('Checking source file sizes and availability', completed, len(unique))
+        return value
     with ThreadPoolExecutor(max_workers=16) as pool:
-        checks = dict(zip(unique, pool.map(size, unique)))
+        checks = dict(zip(unique, pool.map(measured_size, unique)))
     sizes = {key: result[0] for key, result in checks.items()}
     unavailable = [{"path": path, "uri": row.get("stored") or uri, "reason": checks[key][1],
                     "role": row.get("role", "data")}
@@ -85,6 +99,7 @@ def estimate(kind, ident, *, destination="local", bucket="", prefix="", format=N
     known = sum(sizes[key] or 0 for key in keys)
     unknown = sum(sizes[key] is None for key in keys)
     model_bytes = sum(sizes[key] or 0 for entry, key in zip(wanted, keys) if entry[2].get("role") == "model")
+    report('Calculating metadata and archive overhead', 0, None)
     # Budget generated manifests, YAML, recipe, metadata and ZIP headers.
     # This is an estimate, not a claim of exact compressed/archive size.
     manifest = 1024 + sum(len(json.dumps(row, default=str).encode()) + len(uri.encode()) + len(path.encode()) + 256 for path, uri, row in entries)
@@ -111,7 +126,7 @@ def estimate(kind, ident, *, destination="local", bucket="", prefix="", format=N
                      'savings_bytes': 0 if not unknown else None, 'savings_percent': 0 if not unknown else None}]
     sample_files = sample_bytes = 0
     if format == 'zip':
-        projected, sample_files, sample_bytes = projections(wanted, keys, sizes, storage.s3) if not unknown else (None, 0, 0)
+        projected, sample_files, sample_bytes = projections(wanted, keys, sizes, storage.s3, progress=report) if not unknown else (None, 0, 0)
         for name in ('low', 'medium', 'maximum'):
             value = projected[name] + generated if projected is not None else None
             alternatives.append({'compression': name, 'estimated_bytes': value,
@@ -119,6 +134,7 @@ def estimate(kind, ident, *, destination="local", bucket="", prefix="", format=N
                                  'savings_percent': round(100 * (uncompressed - value) / uncompressed, 2) if value is not None and uncompressed else None})
     estimated = next(item['estimated_bytes'] for item in alternatives if item['compression'] == compression)
 
+    report('Review complete', 1, 1)
     return {"source_bytes": known, "model_bytes": model_bytes, "generated_bytes_estimate": generated,
             "estimated_bytes": estimated, "uncompressed_bytes": uncompressed if not unknown else None,
             "compression": compression, "compression_options": alternatives,

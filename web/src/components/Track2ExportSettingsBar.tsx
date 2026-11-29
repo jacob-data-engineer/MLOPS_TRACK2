@@ -175,7 +175,8 @@ export function Track2ExportSettingsBar({
         value={pick}
         onChange={(e) => setPick(e.target.value)}
         disabled={!!busy || files.length === 0}
-        className="ml-auto min-w-[10rem] rounded-sm border border-black/15 bg-page px-2 py-1 text-xs text-ink disabled:opacity-40"
+        aria-label="Saved export settings"
+        className="min-w-[10rem] rounded-sm border border-black/15 bg-page px-2 py-1 text-xs text-ink disabled:opacity-40"
       >
         {files.length === 0 && <option value="">no saved files</option>}
         {files.map((f) => <option key={f.name} value={f.name}>{f.name}</option>)}
