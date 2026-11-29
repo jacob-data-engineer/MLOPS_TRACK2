@@ -33,8 +33,11 @@ export function startVariantRun(payload:unknown):Promise<VariantRunRecord>{retur
 export function removePendingVariantRun(id:string):Promise<VariantRunRecord>{return apiDelete(`/track2/training-variants/${encodeURIComponent(id)}`);}
 export function retryVariantRun(id:string,index?:number):Promise<VariantRunRecord>{return apiPost(`/track2/training-variants/${encodeURIComponent(id)}/retry`,{index});}
 export function getVariantReport(id:string):Promise<VariantRunRecord>{return apiGet(`/track2/training-variants/${encodeURIComponent(id)}/report`);}
-export interface PtInspection {filename:string; size_bytes:number; classes:{id:number;name:string}[]; metadata:Record<string,unknown>; notice:string; registry?:Record<string,unknown>}
+export interface PtInspection {source_uri?:string; filename:string; size_bytes:number; classes:{id:number;name:string}[]; metadata:Record<string,unknown>; notice:string; registry?:Record<string,unknown>}
 export function inspectPtUpload(file:File):Promise<PtInspection> {const data=new FormData();data.append('file',file);return apiPostForm('/track2/pt-view/upload',data);}
+export interface PtS3Listing {folders:string[]; files:{key:string;uri:string;size_bytes:number}[]; next_token:string}
+export function listPtS3(bucket:string,prefix='',token=''):Promise<PtS3Listing> {return request(`/track2/pt-view/s3?${new URLSearchParams({bucket,prefix,token})}`);}
+export function inspectPtS3(uri:string):Promise<PtInspection> {return apiPost('/track2/pt-view/s3',{uri});}
 export function inspectPtRegistered(arn:string):Promise<PtInspection> {return apiPost('/track2/pt-view/registered',{arn});}
 export function listPtRegistered():Promise<{models:{arn:string;label:string;status:string}[]}> {return apiGet('/track2/pt-view/registered');}
 export interface BaselineVersion { arn: string; version: number; label: string }

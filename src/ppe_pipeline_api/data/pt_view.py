@@ -3,11 +3,63 @@ import io
 import json
 import pickle
 import pickletools
+import re
+import tempfile
 import zipfile
 from collections import OrderedDict
 
 MAX_FILE = 512 * 1024 * 1024
 MAX_PICKLE = 16 * 1024 * 1024
+
+
+def validate_bucket(bucket):
+    if not re.fullmatch(r'[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]', bucket):
+        raise ValueError('Enter an S3 bucket name without s3:// or a folder path.')
+
+
+def list_s3_checkpoints(bucket, prefix='', token=''):
+    from .. import storage
+    validate_bucket(bucket)
+    options = dict(Bucket=bucket, Prefix=prefix, Delimiter='/', MaxKeys=1000)
+    if token:
+        options['ContinuationToken'] = token
+    page = storage.s3.list_objects_v2(**options)
+    return {'folders': [item['Prefix'] for item in page.get('CommonPrefixes', [])],
+            'files': [{'key': item['Key'], 'size_bytes': item['Size'],
+                       'uri': f"s3://{bucket}/{item['Key']}"}
+                      for item in page.get('Contents', []) if item['Key'].lower().endswith('.pt')],
+            'next_token': page.get('NextContinuationToken', '')}
+
+
+def inspect_s3(uri):
+    """Inspect a bounded S3 object without changing it or executing its pickle."""
+    from .. import storage
+    if not uri.startswith('s3://') or '/' not in uri[5:]:
+        raise ValueError('Enter the full s3://bucket/folder/checkpoint.pt path.')
+    bucket, key = uri[5:].split('/', 1)
+    validate_bucket(bucket)
+    if not key.lower().endswith('.pt'):
+        raise ValueError('Choose a .pt checkpoint in S3.')
+    head = storage.s3.head_object(Bucket=bucket, Key=key)
+    if not 0 < int(head['ContentLength']) <= MAX_FILE:
+        raise ValueError('Choose a non-empty checkpoint up to 512 MB.')
+    response = storage.s3.get_object(Bucket=bucket, Key=key, IfMatch=head['ETag'])
+    body = response['Body']
+    try:
+        with tempfile.TemporaryFile() as file:
+            size = 0
+            while chunk := body.read(1024 * 1024):
+                size += len(chunk)
+                if size > MAX_FILE:
+                    raise ValueError('Checkpoint exceeds the 512 MB inspection limit.')
+                file.write(chunk)
+            if size != int(head['ContentLength']):
+                raise ValueError('Checkpoint download was incomplete. Please retry.')
+            result = inspect(file, key.rsplit('/', 1)[-1])
+    finally:
+        body.close()
+    result['source_uri'] = uri
+    return result
 
 
 class Inert:

@@ -1,6 +1,7 @@
 ﻿"""Authenticated, read-only checkpoint inspection."""
 import io
 import tarfile
+from botocore.exceptions import ClientError
 from fastapi import APIRouter, Depends, UploadFile, HTTPException
 from pydantic import BaseModel
 from ..auth import require_session
@@ -8,6 +9,36 @@ from ..data import pt_view
 from ..training import track2_shared as t2
 
 router = APIRouter()
+
+
+def s3_read(action):
+    try:
+        return action()
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    except ClientError as exc:
+        code = exc.response.get('Error', {}).get('Code', '')
+        if code in ('404', 'NoSuchKey', 'NoSuchBucket', 'NotFound'):
+            raise HTTPException(404, 'The S3 bucket or checkpoint was not found.') from exc
+        if code in ('403', 'AccessDenied'):
+            raise HTTPException(403, 'The app does not have permission to read this S3 location.') from exc
+        if code in ('412', 'PreconditionFailed'):
+            raise HTTPException(409, 'The checkpoint changed while reading it. Please retry.') from exc
+        raise HTTPException(502, 'Could not read S3. Please retry.') from exc
+
+
+@router.get('/s3')
+def list_s3(bucket: str, prefix: str = '', token: str = '', session=Depends(require_session)):
+    return s3_read(lambda: pt_view.list_s3_checkpoints(bucket, prefix, token))
+
+
+class S3Checkpoint(BaseModel):
+    uri: str
+
+
+@router.post('/s3')
+def inspect_s3(payload: S3Checkpoint, session=Depends(require_session)):
+    return s3_read(lambda: pt_view.inspect_s3(payload.uri.strip()))
 
 
 @router.get('/registered')
