@@ -1,4 +1,4 @@
-import {useEffect,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import {ApiError,getExperimentAutoExport,saveExperimentAutoExport,getTrack2ExportDefaults,
   type ExperimentAutoExportPlan,type ModelPackageOptions,type Track2ExportSettings} from '../lib/api';
 import {METADATA_CATEGORIES} from './Track2CatalogMetadata';
@@ -10,25 +10,38 @@ export function ExperimentAutoExport({settings,onChange}:{settings:Track2ExportS
   const [saved,setSaved]=useState<ExperimentAutoExportPlan|null>(null);
   const [variants,setVariants]=useState(true),[baseline,setBaseline]=useState(true);
   const [error,setError]=useState(''),[busy,setBusy]=useState(false),[notice,setNotice]=useState('');
+  const rankingKey=JSON.stringify([settings.highest_ranked_only??false,settings.ranking_metric??'mAP50-95']);
+  const observedRanking=useRef(rankingKey);
+  const saving=useRef(false);
+  const saveRevision=useRef(0);
   useEffect(()=>{let alive=true;
     void getExperimentAutoExport().then(async value=>{
       if(!alive)return;
       setSaved(value);setVariants(value.include_variants??true);setBaseline(value.include_baseline??true);
-      if(value.enabled&&value.bucket)onChange({...settings,destination:'s3',bucket:value.bucket,prefix:value.prefix??'',package_options:value.package_options??defaults,highest_ranked_only:value.highest_ranked_only??false,ranking_metric:value.ranking_metric??"mAP50-95"});
+      if(value.enabled&&value.bucket){
+        observedRanking.current=JSON.stringify([value.highest_ranked_only??false,value.ranking_metric??'mAP50-95']);
+        onChange({...settings,destination:'s3',bucket:value.bucket,prefix:value.prefix??'',package_options:value.package_options??defaults,highest_ranked_only:value.highest_ranked_only??false,ranking_metric:value.ranking_metric??"mAP50-95"});
+      }
       else if(!settings.bucket){const destination=await getTrack2ExportDefaults();if(alive)onChange({...settings,...destination,package_options:settings.package_options??defaults});}
     }).catch(e=>{if(alive)setError(e instanceof ApiError?e.detail:'Could not load auto export settings.');});
-    const timer=setInterval(()=>{void getExperimentAutoExport().then(value=>{if(alive)setSaved(value);}).catch(()=>{});},5000);
+    const timer=setInterval(()=>{const revision=saveRevision.current;if(!saving.current)void getExperimentAutoExport().then(value=>{if(alive&&!saving.current&&revision===saveRevision.current)setSaved(value);}).catch(()=>{});},5000);
     return()=>{alive=false;clearInterval(timer);};
   },[]);
+  useEffect(()=>{
+    if(!saved||busy)return;
+    const changed=observedRanking.current!==rankingKey;
+    observedRanking.current=rankingKey;
+    if(changed&&saved.enabled)void save(true);
+  },[rankingKey,saved?.enabled,busy]);
   async function save(enabled:boolean){
     setError('');setNotice('');
     if(enabled&&settings.destination!=='s3'){setError('Choose S3 bucket and folder below before enabling Auto export.');return;}
-    setBusy(true);
+    saveRevision.current+=1;saving.current=true;setBusy(true);
     try{
       const result=await saveExperimentAutoExport({enabled,bucket:settings.bucket,prefix:settings.prefix,
         include_variants:settings.highest_ranked_only?true:variants,include_baseline:settings.highest_ranked_only?true:baseline,highest_ranked_only:settings.highest_ranked_only??false,ranking_metric:settings.ranking_metric??"mAP50-95",package_options:settings.package_options??defaults});
       setSaved(result);setNotice(enabled?'Auto export enabled using the export options below.':'Auto export disabled. Exports already started will continue.');
-    }catch(e){setError(e instanceof ApiError?e.detail:'Could not save auto export settings.');}finally{setBusy(false);}
+    }catch(e){setError(e instanceof ApiError?e.detail:'Could not save auto export settings.');}finally{saving.current=false;setBusy(false);}
   }
   const latest=saved?.last_result;
   return <div aria-label="Automatic experiment export" className="space-y-2">
@@ -42,7 +55,8 @@ export function ExperimentAutoExport({settings,onChange}:{settings:Track2ExportS
       <label><input type="checkbox" checked={settings.highest_ranked_only||baseline} disabled={busy||settings.highest_ranked_only} onChange={e=>setBaseline(e.target.checked)}/> Original baseline</label>
       {saved?.enabled&&<button type="button" disabled={busy} className="rounded border px-3 py-1" onClick={()=>void save(true)}>Save auto export settings</button>}
     </div>
-    {saved?.enabled&&<p className="text-xs">Automatic destination: s3://{saved.bucket}/{saved.prefix?saved.prefix.replace(/\/+$/,'')+'/':''}run-[number]/. After changing options below, click Save auto export settings to apply them.</p>}
+    {saved?.enabled&&saved.highest_ranked_only&&<p role="status" className="text-xs">Watching new runs automatically: after each run's comparison completes, export only its highest-ranking baseline or variant by {saved.ranking_metric??'mAP50-95'}. The experiment currently displayed does not limit this watcher.</p>}
+    {saved?.enabled&&<p className="text-xs">Automatic destination: s3://{saved.bucket}/{saved.prefix?saved.prefix.replace(/\/+$/,'')+'/':''}run-[number]/. Highest-ranking and metric changes apply automatically. For other options, click Save auto export settings.</p>}
     {busy&&<p role="status" className="text-xs">Saving auto export settings...</p>}
     {notice&&<p role="status" className="text-xs">{notice}</p>}{error&&<p role="alert" className="text-xs text-critical">{error}</p>}
     {latest&&<div className="space-y-1 text-xs"><p>Latest auto export: Run {latest.run_number??'—'} / {latest.state}</p>

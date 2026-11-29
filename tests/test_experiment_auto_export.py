@@ -120,3 +120,26 @@ def test_highest_waits_for_all_shared_scores(environment,score):
     item['comparison']['result']['rows'][0]['recall']=.9
     ae.check.__wrapped__()
     assert calls[0][2]['model_package_arns']==['arn:baseline']
+
+def test_watches_each_new_completed_run_and_keeps_boundary_when_winner_mode_changes(environment):
+    plan,runs,exports,calls=environment
+    historical=run('old',created='2026-11-28')
+    inflight=run('inflight','Training',created='2026-11-28')
+    runs.extend([historical,inflight])
+    enable()
+    boundary=plan['enabled_at']
+    enable(highest_ranked_only=True,ranking_metric='recall')
+    assert plan['enabled_at']==boundary and plan['pending_on_enable']==['inflight']
+    def results(item,base,variant):
+        item['comparison']={'status':'Completed','result':{'rows':[{'id':'arn:baseline','recall':base},{'id':'arn:Epoch2','recall':variant}]}}
+    results(inflight,.9,.5)
+    ae.check.__wrapped__();assert not calls
+    inflight['state']='Completed';ae.check.__wrapped__()
+    assert calls[-1][1]=='inflight' and calls[-1][2]['model_package_arns']==['arn:baseline']
+    future=run('future','Comparing');future['run_number']=97;results(future,.4,.8);runs.insert(0,future)
+    ae.check.__wrapped__();assert len(calls)==1
+    future['state']='Completed';ae.check.__wrapped__()
+    assert calls[-1][1]=='future' and calls[-1][2]['model_package_arns']==['arn:Epoch2']
+    assert calls[-1][2]['prefix']=='Test/run-97'
+    for _ in range(3):ae.check.__wrapped__()
+    assert len(calls)==2 and all(c[1]!='old' for c in calls)
