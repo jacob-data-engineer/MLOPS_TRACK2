@@ -214,8 +214,7 @@ export function Track2ScheduledPage() {
     <div className="w-full min-w-0">
       <h1 className="mb-1 flex items-center gap-2 text-xl font-semibold text-ink">
         <CalendarDays size={20} className="text-accent" strokeWidth={2} />
-        Track2 Scheduled
-        <span className="text-sm font-normal text-ink-muted">- prototype</span>
+        Track2 Schedules
       </h1>
       <p className="mb-5 max-w-3xl text-sm text-ink-secondary">
         Scheduled jobs and their settings files, in Singapore time. Display toggles do not enable or disable jobs.

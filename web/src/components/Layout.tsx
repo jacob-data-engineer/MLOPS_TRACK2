@@ -31,11 +31,10 @@ interface NavItem {
   status?: NavStatus;
 }
 
-type NavStatus = "ready" | "prototype" | "kiv";
+type NavStatus = "ready" | "kiv";
 
 const STATUS_STYLE: Record<NavStatus, { className: string; title: string }> = {
   ready: { className: "text-status-ready", title: "In use" },
-  prototype: { className: "text-status-prototype", title: "Prototype -- still changing" },
   kiv: { className: "text-status-kiv", title: "Kept in view -- not being worked on" },
 };
 
@@ -60,17 +59,17 @@ const NAV_ITEMS: NavItem[] = [
   // entry that is offered rather than on one that is not.
   // Explore a Postgres database for images (2026-10-28). First, above the
   // data side, by request (2026-10-29). No status colour yet -- not decided.
-  { to: "/track2/sql", label: "Track2 SQL Database Query", icon: DatabaseZap },
+  { to: "/track2/sql", label: "Track2 SQL Query", icon: DatabaseZap },
   // The data side, ahead of training because it comes first: what a run
   // learns from is prepared here, then trained on next door (2026-10-28).
   { to: "/track2/data-preparation", label: "Track2 Data Preparation", icon: Database, status: "ready" },
   // Every run and dataset version, their files, and exports (2026-10-29).
   { to: "/track2/multi-auto-training", label: "Track2 Multi-Auto Training", icon: Layers, status: "ready" },
-  { to: "/track2/metrics", label: "Track2 Review & Metrics", icon: BarChart3, status: "prototype" },
-  { to: "/track2/pt-view", label: "PT View", icon: BarChart3, status: "prototype" },
+  { to: "/track2/metrics", label: "Track2 Review & Metrics", icon: BarChart3 },
+  { to: "/track2/pt-view", label: "Track2 Checkpoint Viewer", icon: BarChart3 },
   // What the clocks will start, and when -- read-only, every control
   // stays on Multi-Auto Training.
-  { to: "/track2/scheduled", label: "Track2 Scheduled - prototype", icon: CalendarDays, status: "prototype" },
+  { to: "/track2/scheduled", label: "Track2 Schedules", icon: CalendarDays },
   // Schedule, Export and Cost dropped from the nav. Schedule in
   // particular was a SECOND retrain schedule: it drove the full-frame
   // replay coordinator on production lineage while the pull toolbar

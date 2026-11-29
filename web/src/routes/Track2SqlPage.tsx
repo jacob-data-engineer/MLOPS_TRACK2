@@ -403,7 +403,7 @@ export function Track2SqlPage() {
       <div className="sticky top-0 z-30 mb-5 bg-page py-3 shadow-sm max-h-[80vh] overflow-y-auto">
       <h1 className="mb-1 flex items-center gap-2 text-xl font-semibold text-ink">
         <Database size={20} className="text-accent" strokeWidth={2} />
-        Track2 SQL Database Query
+        Track2 SQL Query
       </h1>
 
       <Card title="Settings and schedule" stateKey="sql settings and schedule" collapsible={false} keepMounted>

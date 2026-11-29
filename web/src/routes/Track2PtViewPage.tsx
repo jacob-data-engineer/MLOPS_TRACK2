@@ -29,7 +29,7 @@ export function Track2PtViewPage() {
     finally{setBusy(false);}
   }
   return <div className="space-y-5">
-    <h1 className="text-xl font-semibold">PT View</h1>
+    <h1 className="text-xl font-semibold">Track2 Checkpoint Viewer</h1>
     <p className="text-sm">Explore checkpoint classes and recorded metadata. Inspection does not train, register or modify the model. Uploaded files are not saved.</p>
     <Card title="Choose a checkpoint">
       <fieldset disabled={busy} className="min-w-0 space-y-4">

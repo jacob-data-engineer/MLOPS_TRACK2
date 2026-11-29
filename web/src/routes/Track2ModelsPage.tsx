@@ -1218,7 +1218,7 @@ export function Track2ModelsPage({ variant = "standard" }: { variant?: "standard
       <div className="sticky top-0 z-30 -mx-4 -mt-6 mb-4 border-b border-hairline bg-page px-4 pb-2 pt-6 md:-mx-8 md:-mt-8 md:px-8 md:pt-8">
         <h1 className="mb-1 flex items-center gap-2 text-xl font-semibold text-ink">
           <Cpu size={20} className="text-accent" strokeWidth={2} />
-          Track2 Training
+          {multi ? 'Track2 Multi-Auto Training' : 'Track2 Training'}
         </h1>
         <p className="mb-2 max-w-3xl text-sm text-ink-secondary">
           Dataset/weights browsing, GPU status, training progress, and the
