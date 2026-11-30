@@ -171,6 +171,7 @@ def settings(config: dict | None = None) -> dict:
     """
     config = config if config is not None else pc.read_config()
     plan = {**DEFAULTS, **(config.get("retrain_schedule") or {})}
+    plan['class_source'] = ((config.get('page_state') or {}).get('/track2/multi-auto-training/training-class-source') or {}).get('source','model_name')
     chosen = config.get("default_detector") or {}
     if chosen.get("slug"):
         plan["detector_slug"] = str(chosen["slug"])

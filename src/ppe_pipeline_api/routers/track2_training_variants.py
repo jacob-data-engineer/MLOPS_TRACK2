@@ -52,6 +52,7 @@ class Evaluation(BaseModel):
     nms_iou:float=Field(default=.7,gt=0,lt=1)
     max_det:int=Field(default=300,ge=1,le=3000)
 class VariantBatch(BaseModel):
+    class_source:Literal['model_name','dataset','checkpoint']='model_name'
     model_config=ConfigDict(extra='forbid')
     id:UUID
     name:str=Field(min_length=1,max_length=150)
