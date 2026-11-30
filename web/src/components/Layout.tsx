@@ -22,6 +22,7 @@ import { useNavGuard } from "../context/NavGuardContext";
 import { RouteBoundary } from "./RouteBoundary";
 import { HelpChat } from "./HelpChat";
 import { Track2CompletionNotices } from "./Track2CompletionNotices";
+import { rememberHelpOrigin } from "../lib/helpJourney";
 
 interface NavItem {
   to: string;
@@ -305,6 +306,7 @@ function BuildBadge() {
 export function Layout() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const location = useLocation();
+  useEffect(() => { rememberHelpOrigin(location.pathname); }, [location.pathname]);
 
   return (
     /* `md:h-svh` -- a FIXED height from the medium breakpoint up, not

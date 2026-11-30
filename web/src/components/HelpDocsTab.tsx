@@ -62,13 +62,13 @@ export function HelpDocsTab() {
   return (
     <Card title="Documentation for the help assistant">
       <p className="mb-3 text-sm text-ink-secondary">
-        The help assistant already knows every page and card from the application&apos;s own code. Upload
-        extra documentation here &mdash; procedures, site rules, explanations the screens do not carry &mdash; and
-        it will use it when answering. Documents are reference material for the assistant, never instructions to it.
+        Add site procedures or other reference notes for the Help assistant to read when answering.
+        Use a Markdown (.md) or plain-text (.txt) file. The assistant also has a guide generated
+        from the application. Its answers do not confirm whether a job has run.
       </p>
       {status && (
         <p className="mb-3 text-xs text-ink-muted">
-          Assistant: {status.enabled ? "on" : "not switched on yet (waiting for Bedrock approval)"} &middot; model{" "}
+          Assistant: {status.enabled ? "on" : "off"} &middot; model{" "}
           <span className="tabular">{status.model}</span> in {status.region} &middot; {status.guide_sections} sections generated from the code
         </p>
       )}

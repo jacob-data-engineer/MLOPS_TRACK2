@@ -35,3 +35,19 @@ python scripts/build_user_guide_inventory.py
 Render the DOCX and inspect every page after a change. The contents page uses explicit page numbers, so confirm the 30-page layout or update its references. This edition was rendered with Microsoft Word, checked as page images, and validated for package integrity, embedded images and source-reference paths. The frontend TypeScript and production build passed. Vite's existing large-bundle advisory remains.
 
 The guide is a static public asset. Deploy its file together with the Help frontend; no backend or worker restart is required for this documentation update.
+
+## In-app Help
+
+Track2 Help now presents the reviewed workflows as searchable topics in
+`web/src/lib/helpWalkthroughs.json`. Keep this text and the Word content aligned
+when controls change. The diagrams are served from `web/public/guides/illustrations`.
+
+The five-stage map is navigation guidance, not job telemetry. It initially follows
+the last recognised Track2 page in the current browser tab; choosing a topic changes
+the highlighted guide stage. Personal checklists use a versioned local-storage key
+and do not mark server work complete. Legacy `?tab=training`, `metrics`,
+`notifications`, `housekeeping` and `llm-docs` links remain supported.
+
+`web/tests/help-workflow.mjs` checks diagram references, browser navigation,
+checklists, search and the narrow-screen layout. Set
+`PLAYWRIGHT_CHROMIUM_EXECUTABLE` when using an installed Chrome executable.
