@@ -104,6 +104,7 @@ export function Track2ImportCheckpointPanel({ onImported,
   const [usePreparationClasses, setUsePreparationClasses] = useState(false);
   const [preparationName, setPreparationName] = useState("");
   const [preparedClasses, setPreparedClasses] = useState<Record<string, string>>({});
+  const [preparationPicks, setPreparationPicks] = useState<string[] | null>(null);
   const useSelectedClasses = useFileClasses || usePreparationClasses;
   // See the matching block in Track2DatasetAssemblePanel. Only the
   // STANDING choices are saved: a chosen file, an inspection and a
@@ -164,6 +165,7 @@ export function Track2ImportCheckpointPanel({ onImported,
         if (typeof saved.use_file_classes === "boolean") {
           setUseFileClasses(saved.use_file_classes);
         }
+        if (saved.preparation_class_names) setPreparationPicks(saved.preparation_class_names);
         if (saved.use_preparation_classes) {
           setUsePreparationClasses(true);
           setUseFileClasses(false);
@@ -209,6 +211,7 @@ export function Track2ImportCheckpointPanel({ onImported,
           architecture, source, bucket_key: bucketKey, prefix,
           detector_slug: detectorSlug, use_file_classes: useFileClasses,
           use_preparation_classes: usePreparationClasses,
+          preparation_class_names: preparationPicks ?? Object.values(preparedClasses),
           // What was read and what was ticked. The classes are a CHOICE,
           // not a result: "these four of the eighty" is the whole point
           // of the picker, and losing it on reload meant making it again.
@@ -379,7 +382,7 @@ export function Track2ImportCheckpointPanel({ onImported,
   // while the registry says it detects two. That is a seed, and the card
   // says so below. The head is rebuilt on the first training run.
   const allFileClasses = inspection?.classes ?? {};
-  const found: Record<string, string> = usePreparationClasses ? preparedClasses : Object.fromEntries(
+  const found: Record<string, string> = usePreparationClasses ? Object.fromEntries(Object.entries(preparedClasses).sort(([a], [b]) => Number(a) - Number(b)).filter(([, name]) => preparationPicks === null || preparationPicks.includes(name)).map(([, name], index) => [String(index), name])) : Object.fromEntries(
     Object.keys(allFileClasses)
       .filter((index) => pickedClasses.includes(index))
       .sort((a, b) => Number(a) - Number(b))
@@ -473,7 +476,7 @@ export function Track2ImportCheckpointPanel({ onImported,
    * only cue was a line of text, which read as a broken button. */
   async function handleRegister() {
     if (!inspection) return;
-    if (usePreparationClasses && Object.keys(preparedClasses).length === 0) return;
+    if (usePreparationClasses && Object.keys(found).length === 0) return;
     if (!detectorSlug && !newSlug) return;
     setError("");
     try {
@@ -902,8 +905,9 @@ export function Track2ImportCheckpointPanel({ onImported,
               <div className="mt-2 rounded border border-hairline p-2 text-xs">
                 <p className="font-medium">Model classes from {preparationName}</p>
                 <ol className="mt-1 tabular">{Object.entries(preparedClasses).map(([id, name]) =>
-                  <li key={id}>{id}: {name}</li>)}</ol>
-                <p className="mt-1 text-ink-muted">Uses every saved dataset class in index order. Model IDs start at 0.</p>
+                  <li key={id}><label className="flex items-center gap-2"><input type="checkbox" checked={preparationPicks === null || preparationPicks.includes(name)} onChange={e => { setPreparationPicks(previous => e.target.checked ? [...(previous ?? Object.values(preparedClasses)), name] : (previous ?? Object.values(preparedClasses)).filter(n => n !== name)); setDetectorSlug(""); setResult(null); }} />Dataset {id}: {name}</label></li>)}</ol>
+                <p className="mt-1 text-ink-muted">Select the classes to train. Selected classes keep dataset order and receive model IDs starting at 0. The original dataset is unchanged.</p>
+                <p className="mt-1">Selected: {Object.keys(found).length} / {Object.keys(preparedClasses).length}. Model mapping: {Object.entries(found).map(([id, name]) => `${id}: ${name}`).join(", ") || "Select at least one class."}</p>
                 {seedForChosen && <p className="mt-1 text-ink-secondary">The checkpoint has different classes. It will register as a training seed, Pending approval, and needs training on these classes before use.</p>}
               </div>
             )}
@@ -1089,7 +1093,7 @@ export function Track2ImportCheckpointPanel({ onImported,
                 // the button too, so a dead button has a reason on
                 // screen rather than only in a tooltip nobody hovers.
                 || (useFileClasses && !!inspection && pickedClasses.length === 0)
-                || (usePreparationClasses && Object.keys(preparedClasses).length === 0)
+                || (usePreparationClasses && Object.keys(found).length === 0)
                 || (!detectorSlug
                   && (!useSelectedClasses || !newSlug || !!newLabelProblem))}
               onClick={handleRegister}

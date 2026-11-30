@@ -2319,6 +2319,7 @@ export interface Track2PullConfig {
     detector_slug?: string;
     use_file_classes?: boolean;
     use_preparation_classes?: boolean;
+    preparation_class_names?: string[];
     /** The key the last successful read used. The card re-reads it on
      * load rather than storing what it said -- a .pt's classes are a
      * property of the file, so a re-read cannot be stale, and the card
