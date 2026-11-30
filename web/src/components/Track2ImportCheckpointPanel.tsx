@@ -880,7 +880,7 @@ export function Track2ImportCheckpointPanel({ onImported,
                   {useFileClasses
                     ? "-- the Model Name is named below, and detects exactly these."
                     : usePreparationClasses ? "-- using the loaded preparation classes instead."
-                    : "-- off, so define the Model Name yourself in Define a new Model Name below."}
+                    : "-- choose the checkpoint or Data Preparation classes to register a new Model Name."}
                 </span>
               </span>
             </label>
@@ -1000,17 +1000,7 @@ export function Track2ImportCheckpointPanel({ onImported,
             // lost its way to register anything.
             <div className="mt-2 rounded-md border border-black/15 p-3">
               <p className="text-xs text-ink-secondary">
-                <strong>Define a new Model Name</strong> below is now live. Give it
-                a name and its class names, in index order, and press{" "}
-                <em>Save classes</em> &mdash; then come back here and it will
-                be offered above.
-              </p>
-              <p className="mt-1 text-xs text-ink-muted">
-                Its class names have to match what this file detects, in the
-                same order. A label row carries{" "}
-                <span className="tabular">2</span> and never
-                &ldquo;vehicle&rdquo;, so a Model Name whose order differs
-                mislabels every box this model draws.
+                Select Use the classes in this file or Use classes from the loaded Data Preparation file to register a new Model Name.
               </p>
             </div>
           )}

@@ -857,23 +857,9 @@ export function Track2DetectorsPanel({
 
       {aboveDefine}
 
-      {/* NOT one of the exclusive options, and never greyed. Defining a
-          Model Name is not a way of getting a model -- it is what the other
-          ways all need to exist first. Putting it in the group meant
-          ticking a box before you could type a name, and meant the card
-          sat greyed out for most of the time it was on screen.
-
-          Like "Your Model Names" below it and "Training Settings" at the
-          foot of the card: always available, whatever is selected. */}
-      {bodyDimmed && (
-        <p className="mb-2 rounded-sm border border-hairline bg-page px-2.5 py-1.5 text-xs text-ink-secondary">
-          A Model Name is defined from an imported checkpoint. Read one above and
-          untick <em>Use the classes in this file</em> to name it here &mdash;
-          or type an existing Model Name below to change what it detects.
-        </p>
-      )}
+      {editingSlug && <>
       <Card
-        title="Define a new Model Name"
+        title="Edit Model Name"
         // SHUT at the start, with the card's own Show button as the way
         // in. There was briefly a tick beside the title doing this, and
         // it was one control too many: Show/Hide already says whether a
@@ -1448,6 +1434,8 @@ export function Track2DetectorsPanel({
           </div>
         )}
       </Card>
+
+      </>}
 
       {/* Above the three ways, not below them. "Which Model Name" is what
           every one of them asks about, so showing the list after the

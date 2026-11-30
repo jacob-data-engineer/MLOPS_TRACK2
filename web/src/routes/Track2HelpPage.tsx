@@ -146,7 +146,7 @@ const TRAINING_STEPS: StepList = [
         <span className={K}>yolo11s-helmet-detector</span>. Every trained
         version lands there, numbered v1, v2, v3 in order; a different size
         is a different group with its own numbering. Use{" "}
-        <strong>Define a new Model Name</strong> for a new one.
+        the checkpoint import section to register a new Model Name.
       </>
     ),
   },

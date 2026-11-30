@@ -14,7 +14,7 @@ const flatten=(s:VariantSettingsSnapshot):Record<string,unknown>=>{const {hyperp
 const copyJson=<T,>(value:T):T=>JSON.parse(JSON.stringify(value));
 const show=(v:unknown)=>v===undefined?'—':JSON.stringify(v);
 
-export function Track2TrainingVariants({classSource="model_name",classesReady=true,active=true,expectedClasses,detector,architecture,baseline,comparisonBaseline,dataset,dataMode='saved',settings,queueRef,onQueueState}: {classSource?:"model_name"|"dataset"|"checkpoint";classesReady?:boolean;active?:boolean;expectedClasses?:Record<string,string>;detector:string;architecture:string;baseline:string;comparisonBaseline?:string;dataset:string;dataMode?:"saved"|"prepared";settings:VariantSettingsSnapshot;queueRef?:Ref<{start:()=>Promise<string>}>;onQueueState?:(state:{count:number;blocked:boolean;name:string})=>void}){
+export function Track2TrainingVariants({active=true,expectedClasses,detector,architecture,baseline,comparisonBaseline,dataset,dataMode='saved',settings,queueRef,onQueueState}:{active?:boolean;expectedClasses?:Record<string,string>;detector:string;architecture:string;baseline:string;comparisonBaseline?:string;dataset:string;dataMode?:"saved"|"prepared";settings:VariantSettingsSnapshot;queueRef?:Ref<{start:()=>Promise<string>}>;onQueueState?:(state:{count:number;blocked:boolean;name:string})=>void}){
  const [draft,setDraft]=useState<TrainingVariantDraft|null>(null),[loaded,setLoaded]=useState(false);
  const [variantName,setVariantName]=useState(''),[editing,setEditing]=useState('');
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
@@ -23,14 +23,14 @@ export function Track2TrainingVariants({classSource="model_name",classesReady=tr
  const [localSettings,setLocalSettings]=useState(()=>copyJson(settings));
  useEffect(()=>setLocalSettings(copyJson(settings)),[JSON.stringify(settings)]);
   usePageSnapshot(`variant-editor/${detector}/${architecture}/${baseline}/${dataMode}/${dataset}`,{variantName,editing,localSettings,variants:draft?.variants??[]},v=>{setVariantName(v.variantName);setEditing(v.editing);setLocalSettings(v.localSettings);setDraft(current=>({...context,...current,variants:v.variants??[],revision:current?.revision??0,batch_name:current?.batch_name??"",id:current?.id??""}));},loaded);
- const ready=Boolean(classesReady&&detector&&architecture&&baseline&&(dataMode==='prepared'||dataset));
+ const ready=Boolean(detector&&architecture&&baseline&&(dataMode==='prepared'||dataset));
  const context={detector_slug:detector,architecture,baseline_arn:baseline,dataset_version_id:dataset,data_mode:dataMode};
  const matches=(row:{baseline_arn:string;dataset_version_id:string;data_mode?:string})=>row.baseline_arn===baseline&&(row.data_mode??'saved')===dataMode&&(dataMode==='prepared'||row.dataset_version_id===dataset);
  async function refreshDraft(){setLoaded(false);try{const result=await listTrainingVariantDrafts();const found=result.drafts.find(matches)??null;setDraft(found);setLoaded(true);setError('');}catch(e){setError(message(e));}}
  useEffect(()=>{void refreshDraft();},[]);
  const variants=draft?.variants??[], selected=variants.filter(v=>v.selected);
- usePageSnapshot('scheduled-experiment',{enabled:active,class_source:classSource,...context,comparison_baseline_arn:comparisonBaseline||null,variants:selected},()=>{},loaded);
- const saveBlocked=!classesReady?'Wait for the training class source to load.':!detector||!architecture?'Choose a model name and model type above.':!baseline?'Choose a registered starting model version above.':dataMode==='saved'&&!dataset?'Choose Saved SQL dataset above and select a dataset before saving a variant.':!loaded?'Saved variants have not loaded. Use Refresh saved variants to retry.':!variantName.trim()?'Enter a variant name.':'';
+ usePageSnapshot('scheduled-experiment',{enabled:active,...context,comparison_baseline_arn:comparisonBaseline||null,variants:selected},()=>{},loaded);
+ const saveBlocked=!detector||!architecture?'Choose a model name and model type above.':!baseline?'Choose a registered starting model version above.':dataMode==='saved'&&!dataset?'Choose Saved SQL dataset above and select a dataset before saving a variant.':!loaded?'Saved variants have not loaded. Use Refresh saved variants to retry.':!variantName.trim()?'Enter a variant name.':'';
  const frozen:VariantSettingsSnapshot={...localSettings,hyperparams:{...effectiveHyperparams({},true),...localSettings.hyperparams}};
  async function persist(rows:SavedTrainingVariant[],name=draft?.batch_name??''){
   setBusy(true);setError('');setNotice('');
@@ -61,7 +61,7 @@ export function Track2TrainingVariants({classSource="model_name",classesReady=tr
   if(!(await persist(variants)))throw new Error('Could not save the variant batch. See the variants card.');
  });
  const runName=`${detector} variants ${runId.slice(0,8)}`;
- const payload={class_source:classSource,id:runId,name:runName,...context,comparison_baseline_arn:comparisonBaseline||null,shared:selected[0]?.settings??frozen,
+ const payload={id:runId,name:runName,...context,comparison_baseline_arn:comparisonBaseline||null,shared:selected[0]?.settings??frozen,
   evaluation:{imgsz:selected[0]?.settings.img_size??640,confidence:.25,ap_conf:.001,nms_iou:.7,max_det:300},
   variants:selected.map(v=>({name:v.name,overrides:v.settings}))};
  const batchBlocked=(!!comparisonBaseline&&classBlocked)||!ready||!loaded||busy||!selected.length;

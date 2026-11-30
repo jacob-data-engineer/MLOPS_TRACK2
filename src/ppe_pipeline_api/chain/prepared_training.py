@@ -10,7 +10,7 @@ def queue_prepared(config=None, *, trigger='manual', submit='enqueue', overrides
     from . import retrain_schedule as rs
     config = config if config is not None else pc.read_config()
     plan = rs.settings(config)
-    allowed = {'class_source', 'epochs', 'img_size', 'batch', 'seed', 'patience', 'hyperparams',
+    allowed = {'epochs', 'img_size', 'batch', 'seed', 'patience', 'hyperparams',
                'detector_slug', 'architecture', 'notes', 'base_version', 'delete_decay_after_run', 'dataset_version_id', 'comparison'}
     if overrides:
         if set(overrides) - allowed:
@@ -50,8 +50,6 @@ def queue_prepared(config=None, *, trigger='manual', submit='enqueue', overrides
         if not chosen:
             raise ValueError('Select a starting model or Train from scratch before queueing.')
     source_arn = chosen['ModelPackageArn'] if chosen else ''
-    from .training_class_source import resolve
-    detector = resolve(detector, plan.get('class_source','model_name'), config, source_arn)
     uri, source = training.resolve_base_model_source(scratch=scratch, scratch_architecture=architecture,
         base_model_key='', base_model_folder='', base_model_package_arn=source_arn)
     if progress:

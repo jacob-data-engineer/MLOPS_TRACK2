@@ -168,10 +168,6 @@ def create(payload, *, preparation_config=None, trigger="manual"):
     package = t2.sm.describe_model_package(ModelPackageName=baseline)
     if package.get('ModelPackageStatus') != 'Completed':
         raise ValueError('The baseline model is not ready.')
-    from .training_class_source import resolve
-    class_source = payload.get('class_source', 'model_name')
-    source_config = (preparation_config if preparation_config is not None else pc.read_config()) if class_source == 'dataset' else {}
-    detector = resolve(detector, class_source, source_config, baseline)
     comparison_arn = payload.get('comparison_baseline_arn', baseline)
     if comparison_arn:
         cmp._arn(comparison_arn)
@@ -195,7 +191,7 @@ def create(payload, *, preparation_config=None, trigger="manual"):
            'architecture':payload['architecture'],'baseline_arn':baseline,
            'baseline_label':cmp.baseline_label(comparison_arn) if comparison_arn else '',
            **({'comparison_baseline_arn':comparison_arn} if 'comparison_baseline_arn' in payload else {}),
-           'data_mode':mode,'preparation_config':config,'trigger':trigger,'class_source':class_source,
+           'data_mode':mode,'preparation_config':config,'trigger':trigger,
            'dataset_version_id':payload['dataset_version_id'] if mode=='saved' else '', 'dataset':check,'shared':shared,
            'evaluation':payload['evaluation'],'variants':variants,'comparison_attempt':0}
     try:
@@ -578,7 +574,6 @@ def scheduled_payload(config, ident):
             **{k:selected[k] for k in ('detector_slug','architecture','baseline_arn')},
             **({'comparison_baseline_arn':selected['comparison_baseline_arn']} if 'comparison_baseline_arn' in selected else
                {'comparison_baseline_arn':(pages[prefix+'training-data'].get('comparison') or {}).get('baseline_arn') if (pages[prefix+'training-data'].get('comparison') or {}).get('enabled') else None} if prefix+'training-data' in pages else {}),
-            'class_source':selected.get('class_source','model_name'),
             'data_mode':'prepared','dataset_version_id':'','shared':snapshots[0],
             'evaluation':{'imgsz':snapshots[0]['img_size'],'confidence':.25,'ap_conf':.001,'nms_iou':.7,'max_det':300},
             'variants':[{'name':name,'overrides':snapshot} for name,snapshot in zip(names,snapshots)]}

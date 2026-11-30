@@ -1,4 +1,3 @@
-import {TrainingClassSource,type TrainingClasses} from '../components/TrainingClassSource';
 import {TrainingStopAll} from '../components/TrainingStopAll';
 import {StopTrainingButton} from "../components/StopTrainingButton";
 import {Track2ExperimentRuns} from "../components/Track2ExperimentRuns";
@@ -370,7 +369,6 @@ export function TrainingForm({
   detectorsVersion,
   allowVariants = false,
   trainingMode = "single",
-  trainingClasses,
 }: {
   selection: TrainingSelection;
   setSelection: (patch: Partial<TrainingSelection>) => void;
@@ -385,7 +383,6 @@ export function TrainingForm({
   detectorsVersion: number;
   allowVariants?: boolean;
   trainingMode?: TrainingMode;
-  trainingClasses?: TrainingClasses;
 }) {
   const { epochs, imgSize, batch, seed, patience, hyperparams, datasetFolder, detectorSlug, architecture, basePackageArn, notes } = selection;
   const [busy, setBusy] = useState(false);
@@ -724,7 +721,6 @@ export function TrainingForm({
   const variantQueueRef=useRef<{start:()=>Promise<string>}>(null);
   const [variantQueue,setVariantQueue]=useState({count:0,blocked:true,name:''});
   async function handleAddToQueue() {
-    if (trainingClasses && !trainingClasses.ready) {setError('Wait for the training class source to load.'); return;}
     if(experiments){
       setError(null);setVariantSubmission('');
       if(!variantQueue.count||variantQueue.blocked||!variantQueueRef.current){setError("Select at least one saved variant first.");return;}
@@ -740,7 +736,6 @@ export function TrainingForm({
       const got = await runTrack2Retrain("queue", true, {
         epochs, img_size: imgSize, batch, seed, patience, hyperparams,
         detector_slug: detectorSlug, architecture, notes,
-        class_source: trainingClasses?.source ?? 'model_name',
         base_version: basePackageArn,
         comparison: selection.comparison || {enabled: false},
         ...(dataChoice.mode === 'saved' ? {dataset_version_id: dataChoice.id} : {}),
@@ -899,14 +894,14 @@ export function TrainingForm({
         Each new-data run rebuilds a fresh decay dataset. Saved-data runs recreate their recorded selection.
         Central-store files and SQL records remain available for comparisons, repeat runs and exports.
       </p>
-      <Track2BaselineComparison expectedClasses={trainingClasses?.classes ?? chosenDetector?.classes} value={selection.comparison || {enabled: false}}
+      <Track2BaselineComparison expectedClasses={chosenDetector?.classes} value={selection.comparison || {enabled: false}}
         onChange={comparison => setSelection({comparison})} disabled={busy || preparing || restoringComparison}/>
       {restoringComparison && <p role="status" className="text-xs">Restoring saved comparison selections…</p>}
       {comparisonRestoreError && <p role="alert" className="text-xs text-critical">{comparisonRestoreError}</p>}
       </fieldset>
-      {allowVariants && <fieldset aria-label="Experiment variant setups" disabled={!experiments} className={!experiments ? "opacity-40" : ""}><Track2TrainingVariants active={experiments} classSource={trainingClasses?.source} classesReady={trainingClasses?.ready} queueRef={variantQueueRef} onQueueState={setVariantQueue}
+      {allowVariants && <fieldset aria-label="Experiment variant setups" disabled={!experiments} className={!experiments ? "opacity-40" : ""}><Track2TrainingVariants active={experiments} queueRef={variantQueueRef} onQueueState={setVariantQueue}
         key={`${detectorSlug}|${architecture}|${basePackageArn}|${dataChoice.mode}|${dataChoice.id}`}
-        expectedClasses={trainingClasses?.classes ?? chosenDetector?.classes} detector={detectorSlug} architecture={architecture} baseline={basePackageArn}
+        expectedClasses={chosenDetector?.classes} detector={detectorSlug} architecture={architecture} baseline={basePackageArn}
         comparisonBaseline={selection.comparison?.enabled ? selection.comparison.baseline_arn : undefined}
         dataMode={dataChoice.mode}
         dataset={dataChoice.mode === 'saved' ? dataChoice.id : ''}
@@ -1031,7 +1026,6 @@ export function Track2ModelsPage({ variant = "standard" }: { variant?: "standard
   // continuing v3, neither of which becomes wrong because a card went.
   // What the Models card says everything trains as. Held here rather than
   // in either card, because two of them read it.
-  const [trainingClasses,setTrainingClasses]=useState<TrainingClasses>({source:'model_name',classes:{},ready:false});
   const [modelChoice, setModelChoice] = useState({
     slug: "", generation: "11", size: "s", architecture: "yolo11s", group: "",
   });
@@ -1417,9 +1411,7 @@ export function Track2ModelsPage({ variant = "standard" }: { variant?: "standard
               Data Preparation tab, so its preview-only mode draws the same
               preview from the saved settings -- the same code, so the two
               cannot disagree. */}
-          {multi
-            ? <TrainingClassSource detector={selection.detectorSlug} checkpoint={selection.basePackageArn} onChange={setTrainingClasses} />
-            : <div id="track2-yaml-build-slot" />}
+          {!multi && <div id="track2-yaml-build-slot" />}
 
           <TrainingForm
             selection={selection}
@@ -1428,7 +1420,6 @@ export function Track2ModelsPage({ variant = "standard" }: { variant?: "standard
             detectorsVersion={detectorsVersion}
             allowVariants={multi}
             trainingMode={trainingMode}
-            trainingClasses={multi ? trainingClasses : undefined}
           />
 
           {/* The pull queue is on the Data Preparation tab now, with the
