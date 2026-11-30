@@ -71,6 +71,33 @@ export function Track2ComparisonExport({ rows, runs, browseAll = false, autoSele
   useEffect(() => () => reviewController.current?.abort("cancelled"), []);
   const [running, setRunning] = useState(false);
   const [jobs, setJobs] = useState<Track2CatalogExport[]>([]);
+  const [discovered, setDiscovered] = useState<{experimentId:string; jobs:Track2CatalogExport[]}>({experimentId:'',jobs:[]});
+  const [progressError, setProgressError] = useState('');
+  useEffect(() => {
+    if (!experimentId) return;
+    let disposed = false;
+    let timer: ReturnType<typeof setTimeout>;
+    setProgressError('');
+    const poll = async () => {
+      try {
+        const result = await getTrack2CatalogExports(undefined, 200);
+        if (!disposed) {
+          setDiscovered({experimentId, jobs:result.exports.filter(job => job.options?.experiment_id === experimentId)});
+          setProgressError('');
+        }
+      } catch {
+        if (!disposed) setProgressError('Could not refresh export progress. Retrying automatically; the export continues on the server.');
+      } finally {
+        if (!disposed) timer = setTimeout(poll, 5000);
+      }
+    };
+    void poll();
+    return () => { disposed = true; clearTimeout(timer); };
+  }, [experimentId]);
+  const visibleJobs = [...new Map([
+    ...jobs,
+    ...(discovered.experimentId === experimentId ? discovered.jobs : []),
+  ].map(job => [job.id, job])).values()];
   const [search, setSearch] = useState("");
   const [modelFilter, setModelFilter] = useState("");
   const [detectors, setDetectors] = useState<Track2Detector[]>([]);
@@ -358,7 +385,9 @@ export function Track2ComparisonExport({ rows, runs, browseAll = false, autoSele
     {running && <div className="space-y-2 rounded border border-hairline p-3" role="status"><ExportWorkBar label="Processing export packages" /><p className="text-xs">Exporting packages sequentially. Keep this page open for remaining packages; completed exports also appear in the catalog.</p></div>}
     {error && <p className="text-xs text-critical" role="alert">{error}</p>}
     {direct.map((result,i)=><p key={i} className="text-xs">{result.label}: {result.url?<a className="underline" href={result.url}>Download .pt</a>:result.uri}</p>)}
-    {jobs.map(job => <div key={job.id} className="rounded border border-hairline p-2"><p className="text-xs">{job.label} · {job.id}</p><Track2ExportProgress exp={job} />
+    {progressError && <p role="status" className="text-xs text-critical">{progressError}</p>}
+    {experimentId && visibleJobs.length > 0 && <p className="text-xs">Export progress refreshes every 5 seconds. Exports continue when this page is closed.</p>}
+    {visibleJobs.map(job => <div key={job.id} className="rounded border border-hairline p-2"><p className="text-xs">{job.label} · {job.id}</p><Track2ExportProgress exp={job} />
       {(job.state === "ready" || job.state === "partial") && job.format === "zip" && <ExportDownloadButton exportId={job.id} incomplete={job.state === "partial"}/>}
       {job.destination_uri && <p className="break-all text-xs">{job.destination_uri}</p>}
     </div>)}

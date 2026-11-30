@@ -4111,7 +4111,7 @@ export interface Track2CatalogExport {
   total_files?: number | null;
   stage?: string | null;
   updated_at?: string | null;
-  options?: {include_images: boolean; include_model: boolean; include_metadata: boolean; metadata_groups: string[] | null} | null;
+  options?: {experiment_id?: string | null; include_images: boolean; include_model: boolean; include_metadata: boolean; metadata_groups: string[] | null} | null;
   id: string;
   label: string;
   version_id: string | null;
