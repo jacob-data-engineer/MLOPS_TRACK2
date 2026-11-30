@@ -669,6 +669,17 @@ export function Track2HelpPage({ popout = false }: { popout?: boolean }) {
         this browser.
       </p>
 
+      <section className="mb-5 rounded-sm border border-hairline bg-surface p-4">
+        <h2 className="mb-2 text-sm font-semibold text-ink">Illustrated user guide</h2>
+        <p className="mb-3 text-sm text-ink-secondary">
+          Step-by-step instructions for data preparation, training, comparisons and exports,
+          with diagrams and code-derived interface illustrations. Updated 30 November 2026.
+        </p>
+        <a className="text-sm font-semibold underline" href="/guides/Track2_User_Guide.docx" download>
+          Download the Word guide
+        </a>
+      </section>
+
       <div className="mb-5 flex flex-wrap items-center gap-2">
         <div className="inline-flex overflow-hidden rounded-md border border-black/15">
           {TABS.map(({ key, label }) => (

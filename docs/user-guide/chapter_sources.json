@@ -1,0 +1,286 @@
+[
+  {
+    "page": 1,
+    "title": "Track2 User Guide",
+    "sources": [
+      "web/src/App.tsx",
+      "web/src/components/Layout.tsx"
+    ]
+  },
+  {
+    "page": 2,
+    "title": "Find the task you need",
+    "sources": [
+      "web/src/App.tsx",
+      "web/src/components/Layout.tsx"
+    ]
+  },
+  {
+    "page": 3,
+    "title": "Save and load settings",
+    "sources": [
+      "web/src/lib/pageSave.ts",
+      "web/src/lib/pageSnapshot.ts",
+      "web/src/components/Track2PinnedBar.tsx",
+      "web/src/components/Layout.tsx"
+    ]
+  },
+  {
+    "page": 4,
+    "title": "Understand the data and model objects",
+    "sources": [
+      "src/ppe_pipeline_api/data/central_recipe.py",
+      "src/ppe_pipeline_api/chain/training_variants.py",
+      "src/ppe_pipeline_api/training/comparison.py"
+    ]
+  },
+  {
+    "page": 5,
+    "title": "Complete your first training run",
+    "sources": [
+      "web/src/routes/Track2ModelsPage.tsx",
+      "web/src/components/Track2TrainingVariants.tsx"
+    ]
+  },
+  {
+    "page": 6,
+    "title": "Select Track 1 frames",
+    "sources": [
+      "web/src/routes/Track2SqlPage.tsx",
+      "src/ppe_pipeline_api/data/sql_explorer.py",
+      "src/ppe_pipeline_api/data/sql_projection.py"
+    ]
+  },
+  {
+    "page": 7,
+    "title": "Pull manually or check on a schedule",
+    "sources": [
+      "web/src/routes/Track2SqlPage.tsx",
+      "web/src/components/Track2SqlSensorPanel.tsx",
+      "src/ppe_pipeline_api/data/sql_sensor.py",
+      "src/ppe_pipeline_api/data/sql_training_export.py"
+    ]
+  },
+  {
+    "page": 8,
+    "title": "Choose training and validation folders",
+    "sources": [
+      "web/src/components/Track2DatasetAssemblePanel.tsx",
+      "web/src/routes/Track2DataPrepPage.tsx",
+      "src/ppe_pipeline_api/data/assemble.py"
+    ]
+  },
+  {
+    "page": 9,
+    "title": "Prepare the golden source and central store",
+    "sources": [
+      "web/src/components/Track2GoldenSetPanel.tsx",
+      "web/src/components/Track2CentralStorePanel.tsx",
+      "src/ppe_pipeline_api/data/combined_store.py",
+      "src/ppe_pipeline_api/data/central_recipe.py"
+    ]
+  },
+  {
+    "page": 10,
+    "title": "Group files by their capture week",
+    "sources": [
+      "src/ppe_pipeline_api/pull_control.py",
+      "src/ppe_pipeline_api/data/sql_training_export.py",
+      "docs/sql-capture-dates.md",
+      "web/src/components/Track2PullControlPanel.tsx"
+    ]
+  },
+  {
+    "page": 11,
+    "title": "Choose weeks and apply retention",
+    "sources": [
+      "web/src/components/Track2AutoTrainingPanel.tsx",
+      "web/src/components/Track2RetentionPanel.tsx",
+      "src/ppe_pipeline_api/data/retention.py",
+      "src/ppe_pipeline_api/data/retention_quality.py"
+    ]
+  },
+  {
+    "page": 12,
+    "title": "Check the source classes",
+    "sources": [
+      "web/src/components/Track2CentralClasses.tsx",
+      "src/ppe_pipeline_api/data/label_class_inspection.py"
+    ]
+  },
+  {
+    "page": 13,
+    "title": "Edit and save class ID mappings",
+    "sources": [
+      "web/src/components/Track2CentralClasses.tsx",
+      "web/src/lib/classMappingInput.ts",
+      "src/ppe_pipeline_api/data/source_class_mapping.py"
+    ]
+  },
+  {
+    "page": 14,
+    "title": "Understand the three model roles",
+    "sources": [
+      "web/src/components/Track2BaselineComparison.tsx",
+      "src/ppe_pipeline_api/training/comparison.py",
+      "src/ppe_pipeline_api/chain/training_variants.py"
+    ]
+  },
+  {
+    "page": 15,
+    "title": "Import a checkpoint and choose target classes",
+    "sources": [
+      "web/src/components/Track2ImportCheckpointPanel.tsx",
+      "src/ppe_pipeline_api/data/assemble.py",
+      "src/ppe_pipeline_api/routers/track2_models.py"
+    ]
+  },
+  {
+    "page": 16,
+    "title": "Choose fresh or recorded training data",
+    "sources": [
+      "src/ppe_pipeline_api/chain/prepared_training.py",
+      "src/ppe_pipeline_api/data/saved_training.py",
+      "src/ppe_pipeline_api/data/central_recipe.py",
+      "src/ppe_pipeline_api/training/reproducibility.py"
+    ]
+  },
+  {
+    "page": 17,
+    "title": "Save one or several training variants",
+    "sources": [
+      "web/src/components/Track2TrainingVariants.tsx",
+      "src/ppe_pipeline_api/chain/training_variants.py",
+      "src/ppe_pipeline_api/training/track2_shared.py"
+    ]
+  },
+  {
+    "page": 18,
+    "title": "Read progress and stop work",
+    "sources": [
+      "web/src/components/Track2ExperimentRuns.tsx",
+      "web/src/components/TrainingStopAll.tsx",
+      "web/src/components/RunStatusBadge.tsx",
+      "src/ppe_pipeline_api/chain/training_control.py"
+    ]
+  },
+  {
+    "page": 19,
+    "title": "Schedule training and verify the calendar",
+    "sources": [
+      "web/src/components/Track2PinnedBar.tsx",
+      "web/src/routes/Track2ScheduledPage.tsx",
+      "src/ppe_pipeline_api/chain/retrain_schedule.py",
+      "src/ppe_pipeline_api/chain/background_worker.py"
+    ]
+  },
+  {
+    "page": 20,
+    "title": "Read a run and its history",
+    "sources": [
+      "web/src/components/Track2TrainingAuditPanel.tsx",
+      "web/src/components/ExperimentHistory.tsx",
+      "web/src/lib/trainingHistory.ts",
+      "src/ppe_pipeline_api/routers/track2_models.py"
+    ]
+  },
+  {
+    "page": 21,
+    "title": "Compare recorded scores and shared evaluations",
+    "sources": [
+      "web/src/routes/Track2MetricsPage.tsx",
+      "web/src/components/Track2ExperimentRuns.tsx",
+      "web/src/components/Track2VariantResults.tsx",
+      "web/src/components/Track2BaselineChart.tsx"
+    ]
+  },
+  {
+    "page": 22,
+    "title": "Check baseline compatibility and interpret metrics",
+    "sources": [
+      "web/src/components/BaselineClassWarning.tsx",
+      "src/ppe_pipeline_api/training/comparison.py",
+      "src/ppe_pipeline_api/training/comparison_runner.py",
+      "src/ppe_pipeline_api/routers/track2_review.py"
+    ]
+  },
+  {
+    "page": 23,
+    "title": "Review and export model packages",
+    "sources": [
+      "web/src/components/Track2ComparisonExport.tsx",
+      "src/ppe_pipeline_api/data/experiment_export.py",
+      "src/ppe_pipeline_api/data/export_review_stream.py",
+      "src/ppe_pipeline_api/data/catalog_view.py"
+    ]
+  },
+  {
+    "page": 24,
+    "title": "Set automatic exports",
+    "sources": [
+      "web/src/components/ExperimentAutoExport.tsx",
+      "web/src/components/Track2AutoExportPanel.tsx",
+      "src/ppe_pipeline_api/chain/experiment_auto_export.py",
+      "src/ppe_pipeline_api/training/export_schedules.py"
+    ]
+  },
+  {
+    "page": 25,
+    "title": "Inspect checkpoints and use notifications",
+    "sources": [
+      "web/src/routes/Track2PtViewPage.tsx",
+      "web/src/routes/Track2NotificationsPage.tsx",
+      "web/src/components/HelpChat.tsx",
+      "src/ppe_pipeline_api/notify.py"
+    ]
+  },
+  {
+    "page": 26,
+    "title": "Secondary pages outside the sidebar",
+    "sources": [
+      "web/src/App.tsx",
+      "web/src/routes/Track2EvalPage.tsx",
+      "web/src/routes/Track2DeployPage.tsx",
+      "web/src/routes/Track2SyntheticPage.tsx",
+      "web/src/routes/Track2CostPage.tsx"
+    ]
+  },
+  {
+    "page": 27,
+    "title": "Troubleshoot data preparation",
+    "sources": [
+      "src/ppe_pipeline_api/pull_control.py",
+      "src/ppe_pipeline_api/data/sql_sensor.py",
+      "src/ppe_pipeline_api/data/source_class_mapping.py",
+      "web/src/components/Track2CentralStorePanel.tsx"
+    ]
+  },
+  {
+    "page": 28,
+    "title": "Troubleshoot training and export",
+    "sources": [
+      "web/src/components/Track2ExperimentRuns.tsx",
+      "web/src/components/Track2ComparisonExport.tsx",
+      "src/ppe_pipeline_api/chain/training_variants.py",
+      "src/ppe_pipeline_api/chain/experiment_auto_export.py"
+    ]
+  },
+  {
+    "page": 29,
+    "title": "Keep a reproducible record",
+    "sources": [
+      "src/ppe_pipeline_api/data/catalog.py",
+      "src/ppe_pipeline_api/data/central_recipe.py",
+      "src/ppe_pipeline_api/training/reproducibility.py",
+      "src/ppe_pipeline_api/data/experiment_export.py"
+    ]
+  },
+  {
+    "page": 30,
+    "title": "Guide scope and evidence",
+    "sources": [
+      "scripts/build_user_guide_inventory.py",
+      "docs/user-guide/source_inventory.json"
+    ]
+  }
+]
