@@ -44,6 +44,8 @@ export function Track2ComparisonExport({ rows, runs, browseAll = false, autoSele
   const destination = useMemo<CatalogExportDestination>(() => ({destination: settings.destination, bucket: settings.bucket, prefix: settings.prefix, format: options.format, compression: options.compression ?? "none"}), [settings.destination, settings.bucket, settings.prefix, options.format, options.compression]);
   const setDestination = (value: CatalogExportDestination) => onChange({...settings, destination: value.destination, bucket: value.bucket, prefix: value.prefix, package_options: {...options, format: value.format, compression: value.compression ?? "none"}});
   const [preview, setPreview] = useState<Target[]>([]);
+  const [reviewedKey, setReviewedKey] = useState('');
+  const [currentBatch, setCurrentBatch] = useState<{key:string; ids:string[]}>({key:'',ids:[]});
   const [notes, setNotes] = useState<string[]>([]);
   const [error, setError] = useState("");
   const [buckets, setBuckets] = useState<string[]>([]);
@@ -94,7 +96,7 @@ export function Track2ComparisonExport({ rows, runs, browseAll = false, autoSele
     void poll();
     return () => { disposed = true; clearTimeout(timer); };
   }, [experimentId]);
-  const visibleJobs = [...new Map([
+  const allJobs = [...new Map([
     ...jobs,
     ...(discovered.experimentId === experimentId ? discovered.jobs : []),
   ].map(job => [job.id, job])).values()];
@@ -132,6 +134,12 @@ export function Track2ComparisonExport({ rows, runs, browseAll = false, autoSele
   });
   const winner = highestOnly && ranked.length && ranked.every(r=>scoreOf(r)!==undefined) ? ranked[0].model_package_arn : '';
   const chosen = useMemo(()=>highestOnly ? (winner ? [winner] : []) : manualChosen,[highestOnly,winner,manualChosen]);
+  const requestKey = JSON.stringify({experimentId, chosen, destination, images, model, metadata, groups,
+    runs: chosen.map(arn => runs[arn]?.run_id), metric, highestOnly});
+  const latestRequestKey = useRef(requestKey);
+  latestRequestKey.current = requestKey;
+  const visibleJobs = currentBatch.key === requestKey ? allJobs.filter(job => currentBatch.ids.includes(job.id)) : [];
+  const historicalJobs = allJobs.filter(job => !visibleJobs.some(current => current.id === job.id));
   const nameOf = (row: Track2MetricsRow) => runs[row.model_package_arn]?.detector || row.registry;
   const displayName = (name: string) => {
     const definition = detectors.find(d => d.slug === name);
@@ -150,7 +158,11 @@ export function Track2ComparisonExport({ rows, runs, browseAll = false, autoSele
   useEffect(() => {
     if (autoSelect) setChosen(selectionKey ? selectionKey.split('|') : []);
   }, [autoSelect, selectionKey]);
-  useEffect(() => { setPreview([]); }, [selectionKey, chosen, images, model, metadata, groups, destination, metric, highestOnly]);
+  useEffect(() => {
+    reviewController.current?.abort('settings changed');
+    setPreview([]); setReviewedKey(''); setDirect([]);
+    setCurrentBatch({key:'',ids:[]});
+  }, [requestKey, selectionKey]);
 
   async function review(arns: string[]) {
     const controller = new AbortController();
@@ -161,7 +173,7 @@ export function Track2ComparisonExport({ rows, runs, browseAll = false, autoSele
       setReviewPercent(p.percent ?? undefined);
     };
     const timeout = window.setTimeout(() => controller.abort("timeout"), 180000);
-    setBusy(true); setReviewPercent(undefined); setAllowPartial(false); setPreview([]); setError(""); setNotes([]); setReviewStage("Checking selected packages...");
+    setBusy(true); setReviewPercent(undefined); setAllowPartial(false); setPreview([]); setReviewedKey(''); setCurrentBatch({key:'',ids:[]}); setDirect([]); setError(""); setNotes([]); setReviewStage("Checking selected packages...");
     try {
       const targets: Target[] = []; const warnings: string[] = [];
       for (const row of ranked.filter(r => arns.includes(r.model_package_arn))) {
@@ -201,7 +213,8 @@ export function Track2ComparisonExport({ rows, runs, browseAll = false, autoSele
         }
       }
       if (!targets.length) throw new Error("Choose at least one model to export.");
-      setNotes(warnings); setPreview(targets);
+      if (signal.aborted || latestRequestKey.current !== requestKey) return;
+      setNotes(warnings); setPreview(targets); setReviewedKey(requestKey);
     } catch (e) {
       setError(signal.aborted ? (signal.reason === "timeout"
         ? "Package review timed out after 3 minutes. Try fewer models or retry. No export was started."
@@ -213,7 +226,9 @@ export function Track2ComparisonExport({ rows, runs, browseAll = false, autoSele
   }
 
   async function exportPackages() {
+    if (!preview.length || reviewedKey !== requestKey || latestRequestKey.current !== reviewedKey) return;
     if (reviewBlocked || (unavailableFiles.length > 0 && !allowPartial)) return;
+    setCurrentBatch({key:reviewedKey,ids:[]}); setDirect([]);
     setRunning(true); setError(""); cancel.current = false;
     const targets = [...preview]; setPreview([]);
     const options = { ...destination, format: destination.destination === "local" ? "zip" as const : destination.format, include_images: images, include_model: model,
@@ -229,6 +244,7 @@ export function Track2ComparisonExport({ rows, runs, browseAll = false, autoSele
         }
         const started = await startTrack2CatalogExport(experimentId ? "experiment" : "run", experimentId || target.run!.run_id,
           { ...options, model_package_arn: target.row.model_package_arn, ...(experimentId ? {model_package_arns: chosen} : {}) });
+        setCurrentBatch(previous => previous.key === reviewedKey ? {...previous, ids:[...previous.ids,started.id]} : previous);
         let finished = false;
         while (!finished && !cancel.current) {
           const result = await getTrack2CatalogExports(experimentId ? undefined : { kind: "run", id: target.run!.run_id });
@@ -351,7 +367,7 @@ export function Track2ComparisonExport({ rows, runs, browseAll = false, autoSele
       <button type="button" className={button} onClick={() => reviewController.current?.abort("cancelled")}>Cancel review</button>
     </div>}
     {notes.map((note, i) => <p className="text-xs" key={i}>{note}</p>)}
-    {preview.length > 0 && <div className="space-y-2 rounded border border-hairline p-3 text-xs">
+    {preview.length > 0 && reviewedKey === requestKey && <div className="space-y-2 rounded border border-hairline p-3 text-xs">
       <p className="font-medium">Package review:</p>
       {unavailableFiles.length > 0 && <div role="alert" className="space-y-2 rounded border border-yellow-600 bg-yellow-50 p-3">
         <p>{missingCount} missing file(s); {changedCount} changed file(s); {unavailableFiles.filter(f => f.reason === "check_failed").length} file(s) could not be checked across the selected packages.</p>
@@ -386,10 +402,15 @@ export function Track2ComparisonExport({ rows, runs, browseAll = false, autoSele
     {error && <p className="text-xs text-critical" role="alert">{error}</p>}
     {direct.map((result,i)=><p key={i} className="text-xs">{result.label}: {result.url?<a className="underline" href={result.url}>Download .pt</a>:result.uri}</p>)}
     {progressError && <p role="status" className="text-xs text-critical">{progressError}</p>}
+    {visibleJobs.length > 0 && <p className="text-xs font-medium">Exports from this review — downloads use the settings reviewed above.</p>}
     {experimentId && visibleJobs.length > 0 && <p className="text-xs">Export progress refreshes every 5 seconds. Exports continue when this page is closed.</p>}
     {visibleJobs.map(job => <div key={job.id} className="rounded border border-hairline p-2"><p className="text-xs">{job.label} · {job.id}</p><Track2ExportProgress exp={job} />
       {(job.state === "ready" || job.state === "partial") && job.format === "zip" && <ExportDownloadButton exportId={job.id} incomplete={job.state === "partial"}/>}
       {job.destination_uri && <p className="break-all text-xs">{job.destination_uri}</p>}
     </div>)}
+    {historicalJobs.length > 0 && <details className="text-xs"><summary className="cursor-pointer">Previous exports ({historicalJobs.length})</summary>
+      <p>These packages were created earlier and do not use the current settings. Review and export above to create a matching download. Existing packages remain in Data Catalog.</p>
+      {historicalJobs.map(job => <div key={job.id} className="rounded border border-hairline p-2"><p>{job.label} · {job.id}</p><Track2ExportProgress exp={job}/></div>)}
+    </details>}
   </section>;
 }
