@@ -27,6 +27,8 @@ APP_ROLE="${APP_ROLE:-stable}"
 # no queue poll loop (see main.background_enabled). The refactor slot.
 APP_BACKGROUND="${APP_BACKGROUND:-on}"
 APP_EXTERNAL_WORKER=false
+MANAGE_WORKER=true
+SHARE_DEV_DATA="${SHARE_DEV_DATA:-0}"
 # The in-app help assistant (2026-11-20). OFF unless HELP_CHAT_ENABLED=true
 # is passed to this script: it calls Amazon Bedrock, which is billed per
 # token, and needs bedrock:InvokeModel on the model's inference profile
@@ -48,6 +50,12 @@ if [ "$TRACK2_RECORD_BACKEND" = "postgres" ]; then
     ENDPOINT_NAME="track2-yolo-multi-size-endpoint-dev"
   elif [ "$APP_ROLE" = "stable" ] && [ "$PORT" = "8501" ] && [ "$CATALOG_SCHEMA" = "track2_prod" ]; then
     ENDPOINT_NAME="track2-yolo-multi-size-endpoint"
+  elif [ "$APP_ROLE" = "stable" ] && [ "$PORT" = "8501" ] && [ "$CATALOG_SCHEMA" = "track2_dev" ] && [ "$SHARE_DEV_DATA" = "1" ]; then
+    # Production is another UI for dev's records, registry and endpoint.
+    # Dev owns background work; startup recovery here could mark its live jobs failed.
+    ENDPOINT_NAME="track2-yolo-multi-size-endpoint-dev"
+    APP_BACKGROUND=off
+    MANAGE_WORKER=false
   else
     echo >&2 "SQL deployment requires the matching development or production schema and port."
     exit 1
@@ -268,6 +276,17 @@ if [ '$TRACK2_RECORD_BACKEND' = 'postgres' ]; then
     -e TRACK2_RECORD_BACKEND=postgres $IMAGE \\
     -c 'from ppe_pipeline_api import record_store; record_store.verify_ready()'
 fi
+if [ '$MANAGE_WORKER' = 'false' ]; then
+  # Refuse a shared UI without its worker, before changing production.
+  test "\$(docker inspect -f '{{.State.Running}}' track2-app-dev-worker)" = true
+  docker exec track2-app-dev-worker /app/.venv/bin/python -c "import os; from ppe_pipeline_api import record_store; assert os.environ['CATALOG_SCHEMA']=='track2_dev'; record_store.verify_ready()"
+  if docker inspect $CONTAINER-worker >/dev/null 2>&1; then
+    # Keep the former isolated worker and SQL records for recovery, but prevent
+    # a host reboot from resuming unseen work in the old production schema.
+    docker update --restart=no $CONTAINER-worker >/dev/null
+    docker stop -t 30 $CONTAINER-worker >/dev/null
+  fi
+fi
 #
 # The port is the right thing to key on. The failure that made this a
 # sweep in the first place was a deploy landing on a new container while
@@ -327,7 +346,7 @@ for i in \$(seq 1 40); do
 done
 curl -sf http://localhost:$PORT/health
 echo
-if [ '$APP_EXTERNAL_WORKER' = 'true' ]; then
+if [ '$APP_EXTERNAL_WORKER' = 'true' ] && [ '$MANAGE_WORKER' = 'true' ]; then
   # Separate lifetime from the HTTP app: browser closure and web restarts
   # cannot stop preparation, scheduling or queue advancement.
   WORKER_ENV=/opt/track2-app/settings/$CONTAINER/worker.env
