@@ -52,3 +52,46 @@ def test_worker_sends_start_before_build_and_finish_after(monkeypatch):
     monkeypatch.setattr(cv, '_build', lambda *a: calls.append('build'))
     cv._run_export('id')
     assert calls == ['start', 'build', 'finish']
+
+
+@pytest.mark.parametrize('format,zip_uri,destination_uri,label,expected', [
+    ('zip', 's3://bucket/Test/run 97/result.zip', 's3://bucket/Test/',
+     'ZIP file path', 's3://bucket/Test/run 97/result.zip'),
+    ('folder', None, 's3://bucket/Test/run 97/',
+     'Exported files folder', 's3://bucket/Test/run 97/'),
+    ('zip', None, 's3://bucket/Test/result.zip',
+     'ZIP file path', 's3://bucket/Test/result.zip'),
+])
+def test_completed_email_has_exact_export_path_and_console_link(monkeypatch, format, zip_uri, destination_uri, label, expected):
+    from urllib.parse import parse_qs, urlparse
+    sent = []
+    monkeypatch.setattr(cv, '_rows', lambda *a: [dict(state='ready', label='Run 97',
+        format=format, zip_uri=zip_uri, destination_uri=destination_uri, destination='s3')])
+    monkeypatch.setattr(notify, 'publish', lambda *a: sent.append(a))
+    cv._notify_export('id')
+    body = sent[0][1]
+    assert f'{label}: {expected}' in body
+    link = next(line.removeprefix('Open in S3: ') for line in body.splitlines() if line.startswith('Open in S3: '))
+    assert parse_qs(urlparse(link).query)['prefix'] == [expected.removeprefix('s3://bucket/')]
+    assert 'local save location' not in body
+
+
+def test_computer_download_email_does_not_invent_local_path(monkeypatch):
+    sent = []
+    monkeypatch.setattr(cv, '_rows', lambda *a: [dict(state='ready', label='Run 97',
+        format='zip', zip_uri='s3://bucket/result.zip', destination='local')])
+    monkeypatch.setattr(notify, 'publish', lambda *a: sent.append(a))
+    cv._notify_export('id')
+    assert 'ZIP file path: s3://bucket/result.zip' in sent[0][1]
+    assert 'Your browser controls the local save location' in sent[0][1]
+
+
+def test_failed_email_does_not_claim_planned_path_is_exported(monkeypatch):
+    sent = []
+    monkeypatch.setattr(cv, '_rows', lambda *a: [dict(state='failed', label='Run 97',
+        format='folder', destination_uri='s3://bucket/planned/')])
+    monkeypatch.setattr(notify, 'publish', lambda *a: sent.append(a))
+    cv._notify_export('id')
+    assert 'Planned export location: s3://bucket/planned/' in sent[0][1]
+    assert 'Exported files folder:' not in sent[0][1]
+    assert 'Open in S3:' not in sent[0][1]

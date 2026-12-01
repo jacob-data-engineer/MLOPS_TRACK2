@@ -26,6 +26,7 @@ import threading
 import time
 import uuid
 import zipfile
+from urllib.parse import quote
 from botocore.exceptions import ClientError
 from concurrent.futures import ThreadPoolExecutor
 
@@ -775,9 +776,20 @@ def _notify_export(export_id: str, *, started: bool = False):
         events = ['export_started' if started else 'export_finished']
         if not started and state in ('failed', 'partial'):
             events.append('error')
+        export_format = row.get('format') or 'zip'
+        location = (row.get('zip_uri') or row.get('destination_uri')) if export_format == 'zip' else row.get('destination_uri')
         lines = [f"Export {result}: {row['label']}", f"Export ID: {export_id}",
-                 f"Format: {row.get('format') or 'zip'}",
-                 f"S3 location: {row.get('zip_uri') or row.get('destination_uri') or 'Pending'}"]
+                 f"Format: {export_format}"]
+        if not started and state in ('ready', 'partial'):
+            label = 'ZIP file path' if export_format == 'zip' else 'Exported files folder'
+            lines.append(f"{label}: {location or 'Not recorded'}")
+            if location and location.startswith('s3://'):
+                bucket, key = _split_uri(location)
+                lines.append(f"Open in S3: https://s3.console.aws.amazon.com/s3/buckets/{quote(bucket, safe='')}?prefix={quote(key, safe='')}&showversions=false")
+            if row.get('destination') == 'local':
+                lines.append('Download the ZIP from the app. Your browser controls the local save location; it is not recorded by the server.')
+        else:
+            lines.append(f"Planned export location: {location or 'Pending'}")
         if not started:
             lines += [f"Files: {row.get('files') or 0}", f"Bytes: {row.get('bytes') or 0}",
                       f"Missing files: {row.get('missing') or 0}"]
