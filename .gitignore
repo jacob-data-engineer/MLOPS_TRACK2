@@ -35,3 +35,6 @@ web/dist/
 
 # UAT evidence holds real site images and dataset exports; the repo is public.
 uat-evidence/
+
+# Markdown files at any directory depth (existing tracked files stay tracked).
+*.[mM][dD]
