@@ -37,7 +37,7 @@ test('metadata download belongs to the current review, never an old experiment e
       if(url.pathname.endsWith('/transfers/t1')) return route.fulfill({json:{state:'transferred',total:1000,transferred:1000}});
       if(url.pathname.endsWith('/exports') && req.method()==='POST') {
         const body=req.postDataJSON(); exports.push(body);
-        const job={...old,id:`new-${exports.length}`,label:'current metadata',files:0,bytes:1000,options:{...body,experiment_id:'e1'}};
+        const job={...old,id:`new-${exports.length}`,label:'current metadata',format:body.format,files:0,bytes:1000,destination_uri:body.destination==='s3'?'s3://exports/metadata/':'',options:{...body,experiment_id:'e1'}};
         jobs.push(job);return route.fulfill({json:job});
       }
       return route.fulfill({json:{exports:jobs}});
@@ -55,6 +55,14 @@ test('metadata download belongs to the current review, never an old experiment e
     assert.equal(await page.getByRole('button',{name:'Download ZIP',exact:true}).count(),0);
     await page.getByLabel('Actual images and labels',{exact:true}).uncheck();
     assert.equal(await page.getByRole('button',{name:'Download ZIP',exact:true}).count(),0);
+    await page.getByLabel('Package destination',{exact:true}).selectOption('s3');
+    await page.getByLabel('Export bucket',{exact:true}).fill('exports');
+    await page.getByLabel('Package format',{exact:true}).selectOption('folder');
+    await page.getByRole('button',{name:'Review selected packages',exact:true}).click();
+    await page.getByRole('button',{name:'Export 1 package(s)',exact:true}).click();
+    await page.getByText('s3://exports/metadata/',{exact:true}).waitFor();
+    assert.equal(exports[1].format,'folder'); assert.equal(exports[1].include_images,false);
+    assert.equal(await page.getByRole('button',{name:'Download ZIP',exact:true}).count(),0);
     delay=true;
     await page.getByRole('button',{name:'Review selected packages',exact:true}).click();
     await page.waitForFunction(()=>document.body.innerText.includes('Checking files'));
@@ -62,7 +70,7 @@ test('metadata download belongs to the current review, never an old experiment e
     await page.evaluate(()=>window.changeSettings()); releaseReview();
     await page.getByRole('button',{name:'Review selected packages',exact:true}).waitFor();
     assert.equal(await page.getByRole('button',{name:'Export 1 package(s)',exact:true}).count(),0);
-    assert.equal(exports.length,1);
+    assert.equal(exports.length,2);
   } finally {
     releaseReview?.(); await browser?.close(); await server?.close();
     assert.equal(path.dirname(harness),root); await rm(harness,{recursive:true,force:true});
