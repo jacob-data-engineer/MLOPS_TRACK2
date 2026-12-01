@@ -51,6 +51,7 @@ export function ExperimentAutoExport({settings,onChange}:{settings:Track2ExportS
   return <div aria-label="Automatic experiment export" className="space-y-2">
     <div className="flex flex-wrap items-center gap-4"><h3 className="font-semibold">Export experiment models</h3>
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={enabled} disabled={busy||!saved} onChange={e=>onChange({...settings,experiment_auto_enabled:e.target.checked})}/> Auto export</label>
+      <span className="text-xs">(Works only with a baseline model selected and models of the same version and size)</span>
     </div>
     <p className="text-xs">Auto export uses the package items, S3 destination and compression selected below. It watches current unfinished and future runs, exporting each once after training and comparison finish, even with this page closed. Older completed runs are not exported automatically.</p>
     <div className="flex flex-wrap items-center gap-4 text-xs">
