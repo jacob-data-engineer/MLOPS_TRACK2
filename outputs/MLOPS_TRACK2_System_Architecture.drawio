@@ -1,0 +1,182 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile host="app.diagrams.net" version="24.7.17">
+  <diagram id="track2-system" name="System architecture">
+    <mxGraphModel dx="1800" dy="1130" grid="1" gridSize="10" page="1" pageWidth="1800" pageHeight="1130">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="delivery" value="RELEASE AND PROVISIONING  |  GitHub source; three separate release paths" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#f1f3f5;strokeColor=#60758a;fontFamily=Arial;fontSize=20;align=center;verticalAlign=middle;verticalAlign=top;align=left;spacingTop=10;spacingLeft=12;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="15" y="15" width="1770" height="195" />
+        </mxCell>
+        <mxCell id="git" value="GitHub + operator&#10;Pinned source checkout&#10;Terraform plan / apply" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#e8f0fa;strokeColor=#60758a;fontFamily=Arial;fontSize=20;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="35" y="65" width="265" height="115" />
+        </mxCell>
+        <mxCell id="build" value="S3 source ZIPs + CodeBuild&#10;App image / training images&#10;Replay coordinator build" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#e8f0fa;strokeColor=#60758a;fontFamily=Arial;fontSize=20;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="355" y="65" width="355" height="115" />
+        </mxCell>
+        <mxCell id="ecr" value="ECR repositories&#10;App + base images&#10;YOLO train / serve images" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#e8f0fa;strokeColor=#60758a;fontFamily=Arial;fontSize=20;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="765" y="65" width="330" height="115" />
+        </mxCell>
+        <mxCell id="ssm" value="SSM deployment&#10;Replace app + worker&#10;Remote administration" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#e8f0fa;strokeColor=#60758a;fontFamily=Arial;fontSize=20;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="1150" y="65" width="275" height="115" />
+        </mxCell>
+        <mxCell id="pipe" value="Pipeline definitions&#10;JSON + evaluator in S3&#10;Separate synchronization" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#e8f0fa;strokeColor=#60758a;fontFamily=Arial;fontSize=20;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="1480" y="65" width="285" height="115" />
+        </mxCell>
+        <mxCell id="e1" value="" edge="1" source="git" target="build" parent="1" style="edgeStyle=none;rounded=0;html=0;endArrow=block;strokeColor=#37648a;fontSize=17;fontFamily=Arial;labelBackgroundColor=#ffffff;exitX=1.0;exitY=0.4956521739130435;entryX=0.0;entryY=0.4956521739130435;">
+          <mxGeometry as="geometry" relative="1">
+            <Array as="points" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e2" value="" edge="1" source="build" target="ecr" parent="1" style="edgeStyle=none;rounded=0;html=0;endArrow=block;strokeColor=#37648a;fontSize=17;fontFamily=Arial;labelBackgroundColor=#ffffff;exitX=1.0;exitY=0.4956521739130435;entryX=0.0;entryY=0.4956521739130435;">
+          <mxGeometry as="geometry" relative="1">
+            <Array as="points" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e3" value="" edge="1" source="ecr" target="ssm" parent="1" style="edgeStyle=none;rounded=0;html=0;endArrow=block;strokeColor=#37648a;fontSize=17;fontFamily=Arial;labelBackgroundColor=#ffffff;exitX=1.0;exitY=0.4956521739130435;entryX=0.0;entryY=0.4956521739130435;">
+          <mxGeometry as="geometry" relative="1">
+            <Array as="points" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="sources" value="USERS AND SOURCE SYSTEMS" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#f1f3f5;strokeColor=#60758a;fontFamily=Arial;fontSize=20;align=center;verticalAlign=middle;verticalAlign=top;align=left;spacingTop=10;spacingLeft=12;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="15" y="260" width="355" height="500" />
+        </mxCell>
+        <mxCell id="browser" value="Browser / operator&#10;React UI served by API" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#e8f0fa;strokeColor=#60758a;fontFamily=Arial;fontSize=20;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="35" y="310" width="315" height="100" />
+        </mxCell>
+        <mxCell id="query" value="Source-query Lambdas&#10;Read-only SQL access&#10;External network placement" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#e8f0fa;strokeColor=#60758a;fontFamily=Arial;fontSize=20;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="35" y="465" width="315" height="105" />
+        </mxCell>
+        <mxCell id="source" value="External review data&#10;Operational SQL databases&#10;Source image buckets" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#e8f4ed;strokeColor=#60758a;fontFamily=Arial;fontSize=20;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="35" y="620" width="315" height="110" />
+        </mxCell>
+        <mxCell id="host" value="EC2 HOST  |  APP + WORKER" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#e8f0fa;strokeColor=#60758a;fontFamily=Arial;fontSize=20;align=center;verticalAlign=middle;verticalAlign=top;align=left;spacingTop=10;spacingLeft=12;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="435" y="260" width="365" height="500" />
+        </mxCell>
+        <mxCell id="api" value="FastAPI container&#10;Authentication / APIs&#10;Data, export and job requests" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#e8f0fa;strokeColor=#60758a;fontFamily=Arial;fontSize=20;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="455" y="310" width="325" height="100" />
+        </mxCell>
+        <mxCell id="worker" value="Background worker&#10;SQL queues / schedules&#10;Preparation and reconciliation" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#e8f0fa;strokeColor=#60758a;fontFamily=Arial;fontSize=20;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="455" y="465" width="325" height="105" />
+        </mxCell>
+        <mxCell id="env" value="Environment separation&#10;Dev :8090 / track2_dev&#10;Shared image; separate settings" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#f1f3f5;strokeColor=#60758a;fontFamily=Arial;fontSize=20;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="455" y="620" width="325" height="110" />
+        </mxCell>
+        <mxCell id="state" value="DURABLE STATE AND ARTIFACTS" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#e8f4ed;strokeColor=#60758a;fontFamily=Arial;fontSize=20;align=center;verticalAlign=middle;verticalAlign=top;align=left;spacingTop=10;spacingLeft=12;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="865" y="260" width="375" height="500" />
+        </mxCell>
+        <mxCell id="rds" value="Private PostgreSQL RDS&#10;Catalog, versions, job records&#10;Lineage and SQL scheduling" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#e8f4ed;strokeColor=#60758a;fontFamily=Arial;fontSize=20;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="885" y="310" width="335" height="100" />
+        </mxCell>
+        <mxCell id="s3" value="S3 pipeline bucket&#10;Frozen datasets / models&#10;Recipes, manifests and exports" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#e8f4ed;strokeColor=#60758a;fontFamily=Arial;fontSize=20;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="885" y="465" width="335" height="105" />
+        </mxCell>
+        <mxCell id="ddb" value="DynamoDB resources&#10;Legacy operational records&#10;Review / inference lineage" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#fff3db;strokeColor=#60758a;fontFamily=Arial;fontSize=20;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="885" y="620" width="335" height="110" />
+        </mxCell>
+        <mxCell id="ml" value="SAGEMAKER  |  MANAGED EXECUTION" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#efeafa;strokeColor=#60758a;fontFamily=Arial;fontSize=20;align=center;verticalAlign=middle;verticalAlign=top;align=left;spacingTop=10;spacingLeft=12;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="1305" y="260" width="480" height="500" />
+        </mxCell>
+        <mxCell id="jobs" value="Training + processing jobs&#10;YOLO training / shared evaluation&#10;Pipelines orchestrate supported paths" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#efeafa;strokeColor=#60758a;fontFamily=Arial;fontSize=20;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="1325" y="310" width="440" height="100" />
+        </mxCell>
+        <mxCell id="registry" value="Model package registry&#10;Versioned artifact + metrics&#10;Approval policy depends on pipeline" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#efeafa;strokeColor=#60758a;fontFamily=Arial;fontSize=20;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="1325" y="465" width="440" height="105" />
+        </mxCell>
+        <mxCell id="endpoint" value="Inference endpoints / components&#10;Selected model deployment&#10;Prediction and evaluation workloads" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#efeafa;strokeColor=#60758a;fontFamily=Arial;fontSize=20;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="1325" y="620" width="440" height="110" />
+        </mxCell>
+        <mxCell id="e4" value="HTTP" edge="1" source="browser" target="api" parent="1" style="edgeStyle=none;rounded=0;html=0;endArrow=block;strokeColor=#37648a;fontSize=17;fontFamily=Arial;labelBackgroundColor=#ffffff;exitX=1.0;exitY=0.5;entryX=0.0;entryY=0.5;">
+          <mxGeometry as="geometry" relative="1">
+            <Array as="points" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e5" value="SQL" edge="1" source="query" target="source" parent="1" style="edgeStyle=none;rounded=0;html=0;endArrow=block;strokeColor=#37648a;fontSize=17;fontFamily=Arial;labelBackgroundColor=#ffffff;exitX=0.4984126984126984;exitY=1.0;entryX=0.4984126984126984;entryY=0.0;">
+          <mxGeometry as="geometry" relative="1">
+            <Array as="points" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e6" value="" edge="1" source="api" target="query" parent="1" style="edgeStyle=none;rounded=0;html=0;endArrow=block;strokeColor=#37648a;fontSize=17;fontFamily=Arial;labelBackgroundColor=#ffffff;exitX=0.0;exitY=0.75;entryX=1.0;entryY=0.47619047619047616;">
+          <mxGeometry as="geometry" relative="1">
+            <Array as="points">
+              <mxPoint x="395" y="385" />
+              <mxPoint x="395" y="515" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e7" value="records" edge="1" source="api" target="rds" parent="1" style="edgeStyle=none;rounded=0;html=0;endArrow=block;strokeColor=#37648a;fontSize=17;fontFamily=Arial;labelBackgroundColor=#ffffff;exitX=1.0;exitY=0.5;entryX=0.0;entryY=0.5;">
+          <mxGeometry as="geometry" relative="1">
+            <Array as="points" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e8" value="" edge="1" source="worker" target="rds" parent="1" style="edgeStyle=none;rounded=0;html=0;endArrow=block;strokeColor=#37648a;fontSize=17;fontFamily=Arial;labelBackgroundColor=#ffffff;exitX=1.0;exitY=0.23809523809523808;entryX=0.0;entryY=0.8;">
+          <mxGeometry as="geometry" relative="1">
+            <Array as="points">
+              <mxPoint x="835" y="490" />
+              <mxPoint x="835" y="390" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e9" value="objects" edge="1" source="worker" target="s3" parent="1" style="edgeStyle=none;rounded=0;html=0;endArrow=block;strokeColor=#37648a;fontSize=17;fontFamily=Arial;labelBackgroundColor=#ffffff;exitX=1.0;exitY=0.6666666666666666;entryX=0.0;entryY=0.6666666666666666;">
+          <mxGeometry as="geometry" relative="1">
+            <Array as="points" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e10" value="queue*" edge="1" source="api" target="worker" parent="1" style="edgeStyle=none;rounded=0;html=0;endArrow=block;strokeColor=#37648a;fontSize=17;fontFamily=Arial;labelBackgroundColor=#ffffff;exitX=0.49846153846153846;exitY=1.0;entryX=0.49846153846153846;entryY=0.0;">
+          <mxGeometry as="geometry" relative="1">
+            <Array as="points" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e11" value="data" edge="1" source="s3" target="jobs" parent="1" style="edgeStyle=none;rounded=0;html=0;endArrow=block;strokeColor=#37648a;fontSize=17;fontFamily=Arial;labelBackgroundColor=#ffffff;exitX=1.0;exitY=0.23809523809523808;entryX=0.0;entryY=0.5;">
+          <mxGeometry as="geometry" relative="1">
+            <Array as="points">
+              <mxPoint x="1270" y="490" />
+              <mxPoint x="1270" y="360" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e12" value="register" edge="1" source="jobs" target="registry" parent="1" style="edgeStyle=none;rounded=0;html=0;endArrow=block;strokeColor=#37648a;fontSize=17;fontFamily=Arial;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1.0;entryX=0.5;entryY=0.0;">
+          <mxGeometry as="geometry" relative="1">
+            <Array as="points" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e13" value="select" edge="1" source="registry" target="endpoint" parent="1" style="edgeStyle=none;rounded=0;html=0;endArrow=block;strokeColor=#37648a;fontSize=17;fontFamily=Arial;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1.0;entryX=0.5;entryY=0.0;">
+          <mxGeometry as="geometry" relative="1">
+            <Array as="points" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e14" value="release" edge="1" source="ssm" target="host" parent="1" style="edgeStyle=none;rounded=0;html=0;endArrow=block;strokeColor=#80562c;fontSize=17;fontFamily=Arial;labelBackgroundColor=#ffffff;dashed=1;exitX=0.49818181818181817;exitY=1.0;entryX=0.4986301369863014;entryY=0.0;">
+          <mxGeometry as="geometry" relative="1">
+            <Array as="points">
+              <mxPoint x="1287" y="230" />
+              <mxPoint x="617" y="230" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e15" value="definition" edge="1" source="pipe" target="jobs" parent="1" style="edgeStyle=none;rounded=0;html=0;endArrow=block;strokeColor=#80562c;fontSize=17;fontFamily=Arial;labelBackgroundColor=#ffffff;dashed=1;exitX=0.4982456140350877;exitY=1.0;entryX=0.675;entryY=0.0;">
+          <mxGeometry as="geometry" relative="1">
+            <Array as="points" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="ops" value="CROSS-CUTTING SERVICES  |  Shared dependencies and conditional automation" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#f1f3f5;strokeColor=#60758a;fontFamily=Arial;fontSize=20;align=center;verticalAlign=middle;verticalAlign=top;align=left;spacingTop=10;spacingLeft=12;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="15" y="800" width="1770" height="220" />
+        </mxCell>
+        <mxCell id="security" value="IAM / Secrets Manager / SSM&#10;Runtime roles + PassRole permissions&#10;Catalog credentials / configuration&#10;VPC, subnets and security groups" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#f1f3f5;strokeColor=#60758a;fontFamily=Arial;fontSize=19;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="35" y="850" width="400" height="145" />
+        </mxCell>
+        <mxCell id="events" value="EventBridge + Lambda&#10;Host schedules; completion events&#10;Confidence monitoring / approval export&#10;Legacy pull and retrain automation" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#fff3db;strokeColor=#60758a;fontFamily=Arial;fontSize=19;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="465" y="850" width="400" height="145" />
+        </mxCell>
+        <mxCell id="observe" value="CloudWatch + SNS&#10;Build / job logs; confidence alarm&#10;Drift trigger + review notifications&#10;Completion / export emails" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#f1f3f5;strokeColor=#60758a;fontFamily=Arial;fontSize=19;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="895" y="850" width="400" height="145" />
+        </mxCell>
+        <mxCell id="optional" value="Optional / adjacent resources&#10;Bedrock help assistant (feature flag)&#10;Jurong Port IAM scaffold (separate)&#10;Legacy queue tick disabled in app TF" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#fff3db;strokeColor=#60758a;fontFamily=Arial;fontSize=19;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="1325" y="850" width="440" height="145" />
+        </mxCell>
+        <mxCell id="legend" value="READING THE MAP&#10;Solid arrows: selected runtime paths. Dashed brown: release/configuration. Amber: legacy, optional or conditional. Grouping is logical, not a subnet map.&#10;*Queue handoff is persisted through PostgreSQL; worker also calls SageMaker APIs. SageMaker reads/writes S3 and pulls ECR images. Verify live enablement." style="rounded=1;whiteSpace=wrap;html=0;fillColor=#f1f3f5;strokeColor=#60758a;fontFamily=Arial;fontSize=17;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="15" y="1040" width="1770" height="75" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
