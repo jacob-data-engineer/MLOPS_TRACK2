@@ -35,7 +35,7 @@ export function LoginPage() {
   return (
     <div className="flex min-h-svh flex-col items-center justify-center gap-6 bg-page px-4 py-8">
       {production && (
-        <section aria-label="SIT and Jurong Port" className="isolate w-full max-w-xl rounded-sm border border-hairline bg-surface p-6 text-black">
+        <section aria-label="SIT and Jurong Port" className="w-full max-w-xl p-6 text-black">
           <div className="flex items-center justify-between gap-6">
             <img src="/branding/sit.jpg" alt="Singapore Institute of Technology" className="h-auto w-[48%] object-contain mix-blend-multiply" width={428} height={194} />
             <img src="/branding/jurong-port.png" alt="Jurong Port" className="h-auto w-[40%] object-contain mix-blend-multiply" width={129} height={55} />
