@@ -1292,10 +1292,14 @@ def get_scheduled(days: int = 42, files: str = "",
 # --- dataset versions (dataset_versions.py) ------------------------------------
 
 @router.get("/versions")
-def list_versions(limit: int = 30, summary: bool = False, session=Depends(require_session)) -> dict:
+def list_versions(limit: int = 30, summary: bool = False, offset: int = 0, session=Depends(require_session)) -> dict:
     """Every frozen dataset a run was queued or started on, newest first."""
     from .. import dataset_versions as dsv
     try:
+        from .. import record_store
+        if summary and record_store.enabled():
+            from ..data.catalog_view import dataset_picker
+            return dataset_picker(limit, offset)
         versions = dsv.listing(limit)
         if summary:
             keys = ('version_id', 'created_at', 'run_id', 'train_images', 'val_images', 'classes', 'central_recipe')

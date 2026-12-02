@@ -117,6 +117,24 @@ def run_numbers(run_ids: list[str]) -> dict[str, int]:
         f"SELECT run_id, run_number FROM training_runs WHERE run_id IN ({placeholders})",
         tuple(run_ids))}
 
+def dataset_picker(limit: int = 10, offset: int = 0) -> dict:
+    """Page compact catalog columns, never deserialize full dataset manifests."""
+    limit = max(1, min(int(limit), 100))
+    offset = max(0, int(offset))
+    rows = _iso(_rows(
+        "SELECT id AS version_id, created_at, run_id, train_images, val_images, "
+        "class_names AS classes, jsonb_build_object('store_uri', "
+        "record->'central_recipe'->>'store_uri') AS central_recipe "
+        "FROM dataset_versions WHERE kind='version' "
+        "ORDER BY created_at DESC, id DESC LIMIT %s OFFSET %s", (limit + 1, offset)))
+    more = len(rows) > limit
+    rows = rows[:limit]
+    numbers = run_numbers(list({r['run_id'] for r in rows if r.get('run_id')}))
+    by_dataset = dataset_run_numbers([r['version_id'] for r in rows])
+    return {'versions': [{**r, 'run_number': numbers.get(r.get('run_id')) or by_dataset.get(r['version_id'])} for r in rows],
+            'next_offset': offset + limit if more else None}
+
+
 def dataset_run_numbers(version_ids: list[str]) -> dict[str, int]:
     """Original training run for a dataset, independent of preparation IDs."""
     if not version_ids or not catalog.configured():

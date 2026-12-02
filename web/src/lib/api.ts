@@ -3381,8 +3381,8 @@ export interface Track2DatasetVersion {
   entry_template?: Record<string, unknown>;
 }
 
-export function listTrack2DatasetVersions(limit = 30, summary = false): Promise<{ versions: Track2DatasetVersion[] }> {
-  return apiGet(`/track2/retention/versions?limit=${limit}${summary ? '&summary=true' : ''}`);
+export function listTrack2DatasetVersions(limit = 30, summary = false, offset = 0): Promise<{ versions: Track2DatasetVersion[]; next_offset?: number | null }> {
+  return apiGet(`/track2/retention/versions?limit=${limit}&offset=${offset}${summary ? '&summary=true' : ''}`);
 }
 
 export function getTrack2DatasetVersion(
