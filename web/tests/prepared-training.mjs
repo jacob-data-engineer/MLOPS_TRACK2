@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
 import { chromium } from 'playwright';
 
-test('training supports prepared data and checked saved SQL data', async () => {
+test('training accepts a selected saved SQL dataset without requiring a manual check', async () => {
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
   const harness = path.join(root, `.prepared-${process.pid}.local`);
   await mkdir(harness);
@@ -49,6 +49,7 @@ test('training supports prepared data and checked saved SQL data', async () => {
         card_state:{'start the training run':true} } };
       else if (url.pathname.endsWith('/detectors')) response = {detectors:[{slug:'helmet',label:'Helmet',classes:{0:'helmet'},groups:{s:'helmet'}}]};
       else if (url.pathname.endsWith('/classes')) response = {classes:{0:'helmet'}};
+      else if (url.pathname.endsWith('/pt-view/registered')) response = {classes:[{id:0,name:'helmet'}]};
       else if (url.pathname.endsWith('/metrics')) response = {rows:[]};
       else if (url.pathname.endsWith('/comparisons/baselines')) response = {versions:[{arn:'baseline-v1',version:1,label:'Reference'}]};
       else if (url.pathname.endsWith('/saved-selection/dv-saved')) response = {selection:{enabled:true,baseline_arn:'baseline-v1',other_arns:[]}};
@@ -110,12 +111,14 @@ test('training supports prepared data and checked saved SQL data', async () => {
     assert.equal(selectStyle.border,'2px');
     assert.ok(selectStyle.height >= 48);
     assert.equal(selectStyle.background,'rgb(255, 255, 255)');
-    assert.equal(await page.getByRole('button',{name:'Add to Queue',exact:true}).isDisabled(),true);
+    assert.equal(await page.getByRole('button',{name:'Add to Queue',exact:true}).isDisabled(),false);
+    await page.getByText(/Saved dataset selected. The server checks/).waitFor();
     assert.equal(await cleanup.count(),0);
     rejectCheck = true;
     await page.getByRole('button',{name:'Check saved dataset',exact:true}).click();
     await page.getByText('Preserved image is missing',{exact:true}).waitFor();
-    assert.equal(await page.getByRole('button',{name:'Add to Queue',exact:true}).isDisabled(),true);
+    // Queueing performs fresh server validation; a prior browser check is not a gate.
+    assert.equal(await page.getByRole('button',{name:'Add to Queue',exact:true}).isDisabled(),false);
     rejectCheck = false;
     await page.getByRole('button',{name:'Check saved dataset',exact:true}).click();
     await page.getByText(/Files verified. Class IDs will be remapped/).waitFor();
@@ -132,7 +135,7 @@ test('training supports prepared data and checked saved SQL data', async () => {
     await page.evaluate(()=>window.dispatchEvent(new CustomEvent('track2-use-saved-dataset',{detail:'dv-saved'})));
     await page.getByLabel('Saved dataset record').waitFor();
     assert.equal(await page.getByLabel('Saved dataset record').inputValue(),'dv-saved');
-    assert.equal(await page.getByRole('button',{name:'Add to Queue',exact:true}).isDisabled(),true);
+    assert.equal(await page.getByRole('button',{name:'Add to Queue',exact:true}).isDisabled(),false);
     await page.getByRole('radio',{name:'Use newly prepared data',exact:true}).check();
     await page.getByRole('button',{name:'Show the rest of the training parameters'}).click();
     const mosaic = page.getByRole('textbox',{name:'Mosaic',exact:true});

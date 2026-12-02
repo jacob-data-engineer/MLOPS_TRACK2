@@ -625,11 +625,11 @@ export function TrainingForm({
     if (parameterErrors.length) return {blocking:true, lines:parameterErrors.map(text => ({tone:'bad' as const,text}))};
 
     if (dataChoice.mode === 'saved') {
-      blocking = !dataChoice.checked || !chosenDetector || !basePackageArn;
+      blocking = !dataChoice.id || !chosenDetector || !basePackageArn;
       lines.push({tone: blocking ? 'bad' : 'ok', text: !chosenDetector || !basePackageArn
-        ? 'Choose a model and starting version in step 1.' : !dataChoice.checked
-        ? 'Choose and check a saved SQL dataset before queueing.'
-        : 'The saved dataset will be rebuilt from its original central store using the current model and training settings. Files are checked again before queueing.'});
+        ? 'Choose a model and starting version in step 1.' : !dataChoice.id
+        ? 'Choose a saved SQL dataset before queueing.'
+        : 'Saved dataset selected. The server checks its files and classes before queueing and rebuilds it from its original central store.'});
       return {lines, blocking};
     }
 

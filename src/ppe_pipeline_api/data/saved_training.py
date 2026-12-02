@@ -78,10 +78,13 @@ def prepare(version_id, *, target_classes, trigger='manual', progress=None):
     members = source['file_provenance']
     provenance = []
     with ThreadPoolExecutor(max_workers=16) as pool:
-        for member in pool.map(one, enumerate(members)):
-            provenance.append(member)
-            if progress and (len(provenance) % 100 == 0 or len(provenance) == len(members)):
-                progress('Rebuilding saved dataset', len(provenance), len(members))
+        for start in range(0, len(members), 16):
+            from ..chain import training_control
+            training_control.checkpoint_fast()
+            for member in pool.map(one, enumerate(members[start:start + 16], start)):
+                provenance.append(member)
+                if progress and (len(provenance) % 100 == 0 or len(provenance) == len(members)):
+                    progress('Rebuilding saved dataset', len(provenance), len(members))
     text = yaml.safe_dump({'path': f's3://{bucket}/{folder}', 'train': 'images/train',
                           'val': 'images/val', 'nc': len(names), 'names': names}, sort_keys=False)
     storage.s3.put_object(Bucket=bucket, Key=folder+'/data.yaml', Body=text.encode())

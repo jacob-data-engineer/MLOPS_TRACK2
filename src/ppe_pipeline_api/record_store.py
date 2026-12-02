@@ -306,19 +306,26 @@ class Table:
             params.extend(self.key(last))
         limit = min(max(int(kwargs.get("Limit", 1000)), 1), 10000)
         order = "ASC" if forward else "DESC"
+        projection = kwargs.get("ProjectionExpression")
+        fields = ([_name(s.strip(), kwargs.get("ExpressionAttributeNames", {}))
+                   for s in projection.split(",")] if projection else [])
+        selection = "payload"
+        selection_params = ()
+        if projection:
+            # Project before transferring/deserializing large historical records.
+            selection = "(SELECT coalesce(jsonb_object_agg(k,payload->k),'{}'::jsonb) FROM unnest(%s::text[]) k WHERE payload ? k)"
+            selection_params = (list(dict.fromkeys(fields + list(self.source.keys))),)
         with contextlib.closing(connection()) as conn:
             cur = conn.cursor()
-            cur.execute(f"SELECT payload FROM {self.sql} WHERE " + " AND ".join(clauses) +
-                        f" ORDER BY pk {order},sk {order} LIMIT %s", tuple(params) + (limit + 1,))
+            cur.execute(f"SELECT {selection} FROM {self.sql} WHERE " + " AND ".join(clauses) +
+                        f" ORDER BY pk {order},sk {order} LIMIT %s", selection_params + tuple(params) + (limit + 1,))
             items = [plain(row[0]) for row in cur.fetchall()]
         more = len(items) > limit
         items = items[:limit]
         result = {"Items": items, "Count": len(items), "ScannedCount": len(items)}
         if more:
             result["LastEvaluatedKey"] = {k: items[-1][k] for k in self.source.keys}
-        projection = kwargs.get("ProjectionExpression")
         if projection:
-            fields = [_name(s.strip(), kwargs.get("ExpressionAttributeNames", {})) for s in projection.split(",")]
             result["Items"] = [{k: item[k] for k in fields if k in item} for item in items]
         return result
 

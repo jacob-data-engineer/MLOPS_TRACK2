@@ -23,7 +23,8 @@ def checkpoint(generation=None):
 
 def audits():
     from ..training import track2_shared as t
-    rows=[];kwargs={}
+    rows=[];kwargs={'ProjectionExpression': 'id,record_type,execution_arn,#status,build_id,comparison',
+                   'ExpressionAttributeNames': {'#status': 'status'}}
     while True:
         page=t.training_audit_table().scan(**kwargs)
         rows.extend(r for r in page.get('Items',[]) if r.get('record_type','training_audit') in ('training_audit','experiment_comparison'))

@@ -78,3 +78,21 @@ def test_sql_schedule_status_does_not_reach_production_scheduler(monkeypatch):
     monkeypatch.setattr(pc, "events", lambda: pytest.fail("Production events called"))
     assert pc.schedule_status()["enabled"]
     assert pc.trigger_status()["schedule"]["enabled"]
+
+
+def test_projection_happens_in_sql_and_keeps_pagination_key(monkeypatch):
+    calls=[]
+    class Connection:
+        def cursor(self): return self
+        def execute(self, sql, params): calls.append((sql,params))
+        def fetchall(self):
+            return [(rs.encode({'id':'a','status':'Stopped'}),),
+                    (rs.encode({'id':'b','status':'Succeeded'}),)]
+        def close(self): pass
+    monkeypatch.setattr(rs,'connection',Connection)
+    table=rs.Table('track2-yolo-training-audit')
+    result=table.scan(Limit=1,ProjectionExpression='#s',ExpressionAttributeNames={'#s':'status'})
+    assert result['Items']==[{'status':'Stopped'}]
+    assert result['LastEvaluatedKey']=={'id':'a'}
+    assert 'jsonb_object_agg' in calls[0][0]
+    assert calls[0][1][0]==['status','id']

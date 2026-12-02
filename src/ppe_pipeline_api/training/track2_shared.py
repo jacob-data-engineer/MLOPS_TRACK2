@@ -5385,7 +5385,9 @@ def _scan_queue_rows() -> list:
     rows: list = []
     start_key = None
     while True:
-        page = table.scan(**({"ExclusiveStartKey": start_key} if start_key else {}))
+        page = table.scan(FilterExpression="record_type = :queue_type",
+                          ExpressionAttributeValues={":queue_type": QUEUE_RECORD_TYPE},
+                          **({"ExclusiveStartKey": start_key} if start_key else {}))
         rows += [item for item in page.get("Items", [])
                  if item.get("record_type") == QUEUE_RECORD_TYPE]
         start_key = page.get("LastEvaluatedKey")

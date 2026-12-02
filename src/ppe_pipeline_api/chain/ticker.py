@@ -35,7 +35,11 @@ async def queue_poll_loop() -> None:
         try:
             from . import training_control
             if await asyncio.to_thread(lambda: training_control.state().get('halted')):
-                await asyncio.to_thread(training_control.auto_resume)
+                # External worker has an independent stop loop; retain the
+                # embedded-app fallback for deployments without that worker.
+                import os
+                if os.environ.get('APP_EXTERNAL_WORKER') != 'true':
+                    await asyncio.to_thread(training_control.auto_resume)
                 continue
         except Exception as exc:
             print(f'Training stop control unavailable: {exc}')

@@ -31,8 +31,10 @@ class FakeTable:
         got = self.items.get(Key["id"])
         return {"Item": got} if got else {}
 
-    def scan(self):
-        return {"Items": list(self.items.values())}
+    def scan(self, **kwargs):
+        assert kwargs['FilterExpression'] == 'record_type = :queue_type'
+        kind = kwargs['ExpressionAttributeValues'][':queue_type']
+        return {"Items": [v for v in self.items.values() if v.get('record_type') == kind]}
 
 
 @pytest.fixture

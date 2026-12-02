@@ -109,7 +109,7 @@ def restore(version):
     members = version['file_provenance']
     if len(members) != version['train_images'] + version['val_images']:
         raise ValueError('The saved central-store file recipe is incomplete.')
-    verify_central(version)
+    verify_central(version, check_cancel=True)
     from . import dataset_versions as dv
     dv.mark(version['version_id'], strict=True, temporary_cleaned=False)
 
@@ -131,7 +131,10 @@ def restore(version):
             storage.s3.copy_object(Bucket=bucket, Key=target_key,
                 CopySource={'Bucket': source_bucket, 'Key': source_key}, CopySourceIfMatch=expected)
     with ThreadPoolExecutor(max_workers=16) as pool:
-        list(pool.map(one, members))
+        for start in range(0, len(members), 16):
+            from ..chain import training_control
+            training_control.checkpoint_fast()
+            list(pool.map(one, members[start:start + 16]))
     storage.s3.put_object(Bucket=bucket, Key=folder+'/data.yaml', Body=version['frozen_yaml'].encode())
 
 
