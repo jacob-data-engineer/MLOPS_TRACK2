@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Card } from "../components/Card";
+import { SaveSection } from "../components/SaveSection";
 import { S3FolderField } from "../components/S3FolderField";
 import { Track2ReadinessFlowPanel } from "../components/Track2ReadinessFlowPanel";
 import { Track2SqlSensorPanel, SqlScheduledPullProgress } from "../components/Track2SqlSensorPanel";
@@ -407,10 +408,12 @@ export function Track2SqlPage() {
       </h1>
 
       <Card title="Settings and schedule" stateKey="sql settings and schedule" collapsible={false} keepMounted>
+      <SaveSection>
       <Track2SqlSettingsBar initialPreset={initialPreset} disabled={!settingsRead || pulling} onLoad={loadPageSettings}
         settings={pageSettings} />
       <Track2SqlSensorPanel schedule={schedule} onChange={setSchedule}
  />
+      </SaveSection>
       </Card>
       </div>
       <div className="flex flex-col gap-5">
