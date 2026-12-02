@@ -1,0 +1,10 @@
+Production login brand assets
+
+sit.jpg: Singapore Institute of Technology logo by SIT, downloaded 2026-12-02.
+https://commons.wikimedia.org/wiki/File:Singapore_Institute_of_Technology_logo.jpg
+https://upload.wikimedia.org/wikipedia/commons/6/69/Singapore_Institute_of_Technology_logo.jpg
+
+jurong-port.png: existing Jurong Port logo extracted in the earlier branding task
+(tmp/jp-Image13.png). Teal mark and black lettering retained unmodified.
+Online brand reference checked 2026-12-02: https://brandfetch.com/jp.com.sg
+Logos belong to their respective organizations.

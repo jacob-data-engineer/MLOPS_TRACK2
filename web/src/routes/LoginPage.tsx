@@ -1,12 +1,22 @@
 import { Factory, Loader2 } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { getTrack2Build } from "../lib/api";
 
 export function LoginPage() {
   const { login, loading, error, isAuthenticated, sessionExpired } = useAuth();
   const [password, setPassword] = useState("");
   const location = useLocation();
+  const [production, setProduction] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    getTrack2Build().then((build) => {
+      if (active) setProduction(build.role === "stable");
+    }).catch(() => undefined);
+    return () => { active = false; };
+  }, []);
 
   if (isAuthenticated) {
     const from = (location.state as { from?: string } | null)?.from ?? "/metrics";
@@ -23,7 +33,16 @@ export function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-svh items-center justify-center bg-page px-4">
+    <div className="flex min-h-svh flex-col items-center justify-center gap-6 bg-page px-4 py-8">
+      {production && (
+        <section aria-label="SIT and Jurong Port" className="w-full max-w-xl rounded-sm border border-hairline bg-white p-6 text-black">
+          <div className="flex items-center justify-between gap-6">
+            <img src="/branding/sit.jpg" alt="Singapore Institute of Technology" className="h-auto w-[48%] object-contain" width={428} height={194} />
+            <img src="/branding/jurong-port.png" alt="Jurong Port" className="h-auto w-[40%] object-contain" width={129} height={55} />
+          </div>
+          <p className="mt-5 text-center text-2xl font-bold sm:text-3xl">SIT × Jurong Port</p>
+        </section>
+      )}
       <div className="w-full max-w-sm rounded-sm border border-hairline bg-surface p-8">
         <div className="mb-6 flex flex-col items-center gap-2">
           <Factory size={28} className="text-accent" strokeWidth={1.75} />
