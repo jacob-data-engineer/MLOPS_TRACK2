@@ -25,6 +25,7 @@ from fastapi.exception_handlers import http_exception_handler
 from fastapi.responses import FileResponse, Response
 
 from . import auth, track2_shared
+from .routers import environment
 from .chain import ticker
 from .routers import (
     track2_cost,
@@ -149,6 +150,7 @@ app.include_router(track2_training_variants.router, prefix="/track2/training-var
 # The in-app help guide (2026-11-20): read-only, off until HELP_CHAT_ENABLED.
 app.include_router(track2_assistant.router, prefix="/track2/assistant", tags=["track2-assistant"])
 app.include_router(track2_deploy.router, prefix="/track2/deploy", tags=["track2-deploy"])
+app.include_router(environment.router, prefix="/track2/environment", tags=["track2-environment"])
 app.include_router(track2_notifications.router, prefix="/track2/notifications", tags=["track2-notifications"])
 app.include_router(track2_export.router, prefix="/track2/export", tags=["track2-export"])
 app.include_router(track2_cost.router, prefix="/track2/cost", tags=["track2-cost"])

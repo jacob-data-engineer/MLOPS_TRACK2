@@ -1,4 +1,5 @@
 import {PageLoadingIndicator} from "./PageLoadingIndicator";
+import { DevWebControl } from "./DevWebControl";
 import {PageSaveBar} from "./PageSaveBar";
 import {
   BarChart3,
@@ -147,6 +148,7 @@ function NavList({ onNavigate }: { onNavigate?: () => void }) {
             {label}
           </NavLink>
         ))}
+        <DevWebControl />
       </nav>
 
       <button
