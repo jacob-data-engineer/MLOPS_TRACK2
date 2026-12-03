@@ -21,6 +21,8 @@ import hashlib
 import json
 import re
 import threading
+import time
+import copy
 from functools import wraps
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from urllib.parse import unquote, urlparse
@@ -733,7 +735,24 @@ GROUP BY 1, 2, 3, 4, 5, 6
 ORDER BY 1, 7 DESC"""
 
 
+READINESS_CACHE_SECONDS = 60
+_readiness_cache = {}
+_readiness_locks = {key: threading.Lock() for key in DATABASES}
+
+
 def readiness(key: str) -> dict:
+    """Reuse successful statistics for 60 seconds; coalesce concurrent readers."""
+    _database(key)
+    with _readiness_locks[key]:
+        cached = _readiness_cache.get(key)
+        if cached and time.monotonic() - cached[0] < READINESS_CACHE_SECONDS:
+            return copy.deepcopy(cached[1])
+        result = _readiness_uncached(key)
+        _readiness_cache[key] = (time.monotonic(), result)
+        return copy.deepcopy(result)
+
+
+def _readiness_uncached(key: str) -> dict:
     """The flow for every class and for all of them together:
     `{measured_at, steps, frames: {class: n}, links: {class: [{source, target, value}]}}`.
     Read live; nothing is cached, so the numbers are as of the request."""

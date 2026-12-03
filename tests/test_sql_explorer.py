@@ -636,3 +636,30 @@ def test_generated_sql_labels_receive_same_capture_date(monkeypatch):
     assert result['failed'] == 0
     assert s3.metadata[('d', 'p/images/train/a.jpg')] == s3.metadata[('d', 'p/labels/train/a.txt')]
     assert s3.metadata[('d', 'p/labels/train/a.txt')]['captured_at'] == '2026-09-03T12:00:00+00:00'
+
+
+@pytest.fixture(autouse=True)
+def clear_readiness_cache():
+    sx._readiness_cache.clear()
+    yield
+    sx._readiness_cache.clear()
+
+
+def test_readiness_cache_expires_and_does_not_share_mutable_results(monkeypatch):
+    clock=[10.0];calls=[]
+    monkeypatch.setattr(sx.time,'monotonic',lambda:clock[0])
+    monkeypatch.setattr(sx,'_readiness_uncached',lambda key:calls.append(key) or {'frames':{'all':7}})
+    sx.readiness('violation-review')['frames']['all']=0
+    assert sx.readiness('violation-review')['frames']['all']==7
+    sx.readiness('jpui-preview')
+    assert len(calls)==2
+    clock[0]=71
+    sx.readiness('violation-review')
+    assert len(calls)==3
+
+
+def test_readiness_does_not_cache_failures(monkeypatch):
+    def fail(key):raise ValueError('timeout')
+    monkeypatch.setattr(sx,'_readiness_uncached',fail)
+    with pytest.raises(ValueError):sx.readiness('violation-review')
+    assert not sx._readiness_cache

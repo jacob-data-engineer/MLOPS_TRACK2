@@ -164,7 +164,7 @@ export function Track2ReadinessFlowPanel({ database, available, databaseLabel, h
     <Card
       title="Data Exploration statistics"
       stateKey="data exploration"
-      caption="Where every judged frame stops before retraining, read live. Only human verdicts count: VLM-only and pre-filled answers stay out. Amber steps are where reviewers can recover frames."
+      caption="Where every judged frame stops before retraining. Results are cached for up to 60 seconds. Only human verdicts count: VLM-only and pre-filled answers stay out. Amber steps are where reviewers can recover frames."
     >
       {!available ? (
         <p className="text-xs text-ink-muted">

@@ -37,7 +37,7 @@ MAX_RESPONSE_BYTES = 5_500_000
 DEFAULT_TIMEOUT_MS = 30_000
 
 
-def _connect(user: str, password: str):
+def _connect(user: str, password: str, timeout: float = 40):
     context = ssl.create_default_context()
     # RDS's certificate chain is not in Lambda's default trust store; the
     # connection is still encrypted, and it never leaves the VPC.
@@ -46,7 +46,7 @@ def _connect(user: str, password: str):
     return pg8000.dbapi.connect(
         host=os.environ["PGHOST"], port=int(os.environ.get("PGPORT", "5432")),
         database=os.environ["PGDATABASE"], user=user, password=password,
-        ssl_context=context, timeout=15,
+        ssl_context=context, timeout=timeout,
     )
 
 
@@ -107,8 +107,9 @@ def _one_statement(sql: str) -> str:
 
 def _query(event: dict) -> dict:
     sql = _one_statement(str(event.get("sql") or ""))
-    timeout = int(event.get("timeout_ms") or DEFAULT_TIMEOUT_MS)
-    conn = _connect(os.environ["PGUSER"], os.environ["PGPASSWORD"])
+    timeout = max(1000, min(int(event.get("timeout_ms") or DEFAULT_TIMEOUT_MS), 120_000))
+    # Let PostgreSQL report its statement timeout before the socket gives up.
+    conn = _connect(os.environ["PGUSER"], os.environ["PGPASSWORD"], timeout=timeout / 1000 + 10)
     try:
         cur = conn.cursor()
         cur.execute("BEGIN READ ONLY")
