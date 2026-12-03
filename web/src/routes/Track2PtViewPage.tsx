@@ -1,7 +1,7 @@
 import {S3CheckpointPicker} from '../components/S3CheckpointPicker';
 import {CheckpointMetadata} from '../components/CheckpointMetadata';
 import {usePageSnapshot} from "../lib/pageSnapshot";
-import {useEffect, useState} from 'react';
+import {useEffect, useRef, useState} from 'react';
 import {Card} from '../components/Card';
 import {ApiError, listPtRegistered, inspectPtUpload, inspectPtRegistered, inspectPtS3, type PtInspection} from '../lib/api';
 export function Track2PtViewPage() {
@@ -12,6 +12,7 @@ export function Track2PtViewPage() {
   const [arn,setArn]=useState('');
   const [s3Uri,setS3Uri]=useState('');
   usePageSnapshot('checkpoint',{mode,arn,s3Uri},v=>{setMode(v.mode);setArn(v.arn);setS3Uri(v.s3Uri??'');});
+  const fileInput=useRef<HTMLInputElement>(null);
   const [file,setFile]=useState<File|null>(null);
   const [result,setResult]=useState<PtInspection|null>(null);
   const [error,setError]=useState('');
@@ -39,7 +40,14 @@ export function Track2PtViewPage() {
           <label><input type="radio" name="pt-source" checked={mode==='s3'} onChange={()=>{setMode('s3');setResult(null);setError('');}}/> From S3 bucket</label>
           <label><input type="radio" name="pt-source" checked={mode==='registered'} onChange={()=>{setMode('registered');setResult(null);setError('');}}/> Registered model</label>
         </div>
-        {mode==='upload' ? <label className="block">Checkpoint file (.pt, up to 512 MB)<input type="file" accept=".pt" className="mt-2 block" onChange={e=>{setFile(e.target.files?.[0]??null);setResult(null);}}/></label> : mode==='s3' ? <S3CheckpointPicker uri={s3Uri} onChange={uri=>{setS3Uri(uri);setResult(null);setError('');}}/> :
+        {mode==='upload' ? <div>
+          <label htmlFor="checkpoint-file" className="block">Checkpoint file (.pt, up to 512 MB)</label>
+          <input id="checkpoint-file" ref={fileInput} type="file" accept=".pt" className="hidden" onChange={e=>{setFile(e.target.files?.[0]??null);setResult(null);setError('');}}/>
+          <div className="mt-2 flex items-center gap-3">
+            <button type="button" className="rounded border border-hairline bg-surface px-4 py-2 font-medium" onClick={()=>fileInput.current?.click()}>Choose file</button>
+            <span className="break-all text-sm" aria-live="polite">{file?.name??'No file chosen'}</span>
+          </div>
+        </div> : mode==='s3' ? <S3CheckpointPicker uri={s3Uri} onChange={uri=>{setS3Uri(uri);setResult(null);setError('');}}/> :
           <div><label className="block">Registered model<select disabled={loading} className="mt-2 block w-full rounded border border-hairline bg-page p-2" value={arn} onChange={e=>{setArn(e.target.value);setResult(null);}}>
             <option value="">{loading?'Loading registered models…':'Choose a model version'}</option>{rows.map(r=><option key={r.arn} value={r.arn}>{r.label} · {r.status}</option>)}
           </select></label>
