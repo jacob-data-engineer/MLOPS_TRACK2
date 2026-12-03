@@ -59,7 +59,7 @@ export function Track2CentralStorePanel() {
 
   });
 
-  // The last combine, and while one runs, every 5 s until it ends.
+  // Keep checking for combines completed by the background training worker.
   useEffect(() => {
     let cancelled = false;
     let timer = 0;
@@ -68,14 +68,14 @@ export function Track2CentralStorePanel() {
         .then((job) => {
           if (cancelled) return;
           setCombine(job);
-          if (job.running) timer = window.setTimeout(poll, 5000);
+          timer = window.setTimeout(poll, job.running ? 5000 : 20000);
         })
-        .catch(() => undefined);
+        .catch(() => { if (!cancelled) timer = window.setTimeout(poll, 20000); });
     };
-    if (!combine || combine.running) poll();
+    poll();
     return () => { cancelled = true; window.clearTimeout(timer); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [combine?.running]);
+  }, []);
 
   function combineNow() {
     setCombineError("");

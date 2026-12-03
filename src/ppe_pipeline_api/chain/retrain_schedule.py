@@ -1622,6 +1622,40 @@ def combined_enabled(config: dict | None = None) -> bool:
 
 def combine_and_decay(config: dict | None = None, *, for_run: bool, stop=None,
                       progress=None) -> dict:
+    """Publish automatic preparation results to the same card as manual combines."""
+    from .. import data
+    if not for_run:
+        return _combine_and_decay(config, for_run=False, stop=stop, progress=progress)
+    started = _now().isoformat(timespec="seconds")
+    result = {}
+    try:
+        out = _combine_and_decay(config, for_run=for_run, stop=stop, progress=progress)
+        result = {"ok": True, "store": out["combined"]["store"],
+                  "decayed": out["decayed"]["folder"],
+                  "new_in_store": out["combined"]["copied"],
+                  "already_in_store": out["combined"]["already"],
+                  "in_decayed": out["decayed"]["files"],
+                  "decay_copied": out["decayed"]["copied"],
+                  "decay_removed": out["decayed"]["removed"],
+                  "sources": out["combined"]["sources"]}
+        return out
+    except Exception as exc:
+        result = {"ok": False, "error": str(exc), "stopped": type(exc).__name__ == "Stopped"}
+        raise
+    finally:
+        # Manual jobs already publish progress and completion in start_combine.
+        # Automatic preparation owns its cancellation/recovery in the training queue.
+        if for_run:
+            try:
+                data.save_combine_job({"running": False, "owner": _owner(),
+                    "trigger": "training", "started_at": started,
+                    "finished_at": _now().isoformat(timespec="seconds"), **result})
+            except Exception as exc:
+                print(f"Could not save automatic combine result: {exc}")
+
+
+def _combine_and_decay(config: dict | None = None, *, for_run: bool, stop=None,
+                      progress=None) -> dict:
     """Copy every TICKED source into the central store, then rebuild its
     decayed copy. The chain calls it before every run; the card's
     "Combine data sources" button calls it by hand (`for_run=False`, so
@@ -1791,13 +1825,15 @@ def _save_combine_job(force: bool = False) -> None:
 def combine_job() -> dict:
     """The job in this process; else the saved one -- after a restart, or
     when the other container started it."""
-    if _combine_job:
-        return dict(_combine_job)
     from .. import data
+    local = dict(_combine_job)
     try:
-        return data.load_combine_job()
-    except Exception:                                              # noqa: BLE001
-        return {}
+        saved = data.load_combine_job()
+    except Exception:
+        return local
+    def latest(job):
+        return job.get("finished_at") or job.get("started_at") or ""
+    return saved if latest(saved) >= latest(local) else local
 
 
 def _combine_progress(phase: str, done: int, total: int) -> None:
