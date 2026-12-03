@@ -1,6 +1,7 @@
 import {usePageSave} from "../lib/pageSave";
 import { useCallback, useEffect, useState } from "react";
 import { post } from "../lib/bus";
+import { onGoldenChanged } from "../lib/useGoldenSync";
 import { useCardOpen } from "../lib/cardState";
 import {
   ApiError,
@@ -86,6 +87,7 @@ export function Track2RetentionPanel() {
   // kept beside the week folders.
   const [goldenBucket, setGoldenBucket] = useState("");
   const [useGolden, setUseGolden] = useState(false);
+  useEffect(() => onGoldenChanged(setUseGolden), []);
   const [minImages, setMinImages] = useState(25);
   // Whether the two floors below apply at all. A floor is a judgement --
   // "no week ever falls below a tenth" is a claim about what history is
@@ -578,7 +580,7 @@ export function Track2RetentionPanel() {
                           <th className="sticky left-0 z-10 bg-page px-2 py-1 text-left font-medium text-ink-muted">
                             deployed
                           </th>
-                          {matrix.golden && (
+                          {useGolden && matrix.golden && (
                             <th className="px-2 py-1 text-center font-medium text-ink-muted">
                               gold
                             </th>
@@ -601,7 +603,7 @@ export function Track2RetentionPanel() {
                             >
                               {row.week}
                             </th>
-                            {matrix.golden && (
+                            {useGolden && matrix.golden && (
                               <td
                                 className="px-2 py-1 text-center font-medium"
                                 style={{ background: "#f0b429", color: "#231a05" }}
@@ -735,7 +737,7 @@ export function Track2RetentionPanel() {
                       .
                     </p>
                   )}
-                  {matrix.enabled && matrix.golden && (
+                  {useGolden && matrix.enabled && matrix.golden && (
                     <p className="mt-2 text-xs text-ink-muted">
                       The gold column{" "}
                       {matrix.golden_root ? (
@@ -799,7 +801,7 @@ export function Track2RetentionPanel() {
                     no collection date, so it has no age and nothing to
                     decay -- so it sits above the series rather than in
                     it, and stays whole however far down the weeks go. */}
-                {plan.golden?.enabled && (
+                {useGolden && plan.golden?.enabled && (
                   <div className="flex items-center gap-2 text-xs">
                     <span
                       className="tabular w-24 shrink-0 truncate font-medium text-ink"
