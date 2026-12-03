@@ -128,3 +128,25 @@ def test_the_page_offers_available_ticks_and_hides_kiv():
     page = (ROOT / "web" / "src" / "routes" / "Track2NotificationsPage.tsx").read_text(encoding="utf-8")
     assert "setTrack2NotificationEvents" in page
     assert "events.filter((ev) => !ev.kiv)" in page
+
+
+def test_deleted_sns_rows_are_not_confirmed_subscribers(monkeypatch):
+    class Client:
+        def list_subscriptions_by_topic(self, **kwargs):
+            return {'Subscriptions':[
+                {'SubscriptionArn':'Deleted','Endpoint':'deleted@example.com','Protocol':'email'},
+                {'SubscriptionArn':'PendingConfirmation','Endpoint':'pending@example.com','Protocol':'email'},
+                {'SubscriptionArn':'arn:aws:sns:region:account:topic:id','Endpoint':'active@example.com','Protocol':'email'}]}
+    monkeypatch.setattr(tn.t2,'sns',Client())
+    monkeypatch.setattr(tn.t2,'reviewer_notifications_topic_arn',lambda:'topic')
+    monkeypatch.setattr(tn,'_events_of',lambda arn:None)
+    rows=tn._list_subscriptions()
+    assert [r['email'] for r in rows]==['pending@example.com','active@example.com']
+    assert [r['confirmed'] for r in rows]==[False,True]
+
+
+def test_remove_deleted_row_is_idempotent(monkeypatch):
+    class Client:
+        def unsubscribe(self, **kwargs):pytest.fail('Deleted marker is not an SNS ARN')
+    monkeypatch.setattr(tn.t2,'sns',Client())
+    assert tn.remove_subscription(tn.RemoveSubscriptionRequest(subscription_arn='Deleted'))=={'removed':True}

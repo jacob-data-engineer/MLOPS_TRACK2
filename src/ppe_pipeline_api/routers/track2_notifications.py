@@ -50,11 +50,11 @@ def _list_subscriptions() -> list[dict]:
         {
             "subscription_arn": s["SubscriptionArn"],
             "email": s["Endpoint"],
-            "confirmed": s["SubscriptionArn"] != "PendingConfirmation",
+            "confirmed": s["SubscriptionArn"].startswith("arn:"),
             "events": _events_of(s["SubscriptionArn"]),
         }
         for s in subscriptions
-        if s["Protocol"] == "email"
+        if s["Protocol"] == "email" and s["SubscriptionArn"] != "Deleted"
     ]
 
 
@@ -132,6 +132,8 @@ class RemoveSubscriptionRequest(BaseModel):
 
 @router.post("/remove")
 def remove_subscription(payload: RemoveSubscriptionRequest, session=Depends(require_session)) -> dict:
+    if payload.subscription_arn == "Deleted":
+        return {"removed": True}
     if not payload.subscription_arn:
         raise HTTPException(status_code=422, detail="No subscription specified.")
     # SNS reports an unconfirmed subscriber's ARN as the literal string
