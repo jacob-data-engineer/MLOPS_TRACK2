@@ -2068,8 +2068,8 @@ export function setTrack2NotificationEvents(
   return apiPost("/track2/notifications/events", { subscription_arn: subscriptionArn, events });
 }
 
-export function removeTrack2Notification(subscriptionArn: string): Promise<{ removed: boolean }> {
-  return apiPost("/track2/notifications/remove", { subscription_arn: subscriptionArn });
+export function removeTrack2Notification(subscriptionArn: string, email?: string): Promise<{ removed: boolean; message?: string }> {
+  return apiPost("/track2/notifications/remove", { subscription_arn: subscriptionArn, email });
 }
 
 export interface Track2ExportResponse {

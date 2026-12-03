@@ -12,11 +12,28 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
+import hashlib
+from .. import record_store, pull_control
 from .. import notify
 from .. import track2_shared as t2
 from ..auth import require_session
 
 router = APIRouter()
+
+
+def _pending_key(email):
+    identity = t2.reviewer_notifications_topic_arn() + ':' + email.strip().lower()
+    return {'kind': 'dismissed_notification_invitation', 'sort': hashlib.sha256(identity.encode()).hexdigest()}
+
+
+def _pending_hidden(email):
+    if not record_store.enabled(): return False
+    return bool(record_store.Table(pull_control.TABLE_NAME).get_item(Key=_pending_key(email)).get('Item'))
+
+
+def _show_pending(email):
+    if record_store.enabled():
+        record_store.Table(pull_control.TABLE_NAME).delete_item(Key=_pending_key(email))
 
 
 def _events_of(subscription_arn: str) -> list | None:
@@ -55,6 +72,7 @@ def _list_subscriptions() -> list[dict]:
         }
         for s in subscriptions
         if s["Protocol"] == "email" and s["SubscriptionArn"] != "Deleted"
+        and not (s["SubscriptionArn"] == "PendingConfirmation" and _pending_hidden(s["Endpoint"]))
     ]
 
 
@@ -96,6 +114,7 @@ def add_subscription(payload: AddSubscriptionRequest, session=Depends(require_se
     t2.sns.subscribe(TopicArn=t2.reviewer_notifications_topic_arn(), Protocol="email",
                      Endpoint=email,
                      Attributes={"FilterPolicy": notify.filter_policy(events)})
+    _show_pending(email)
     return {"email": email, "message": f"Confirmation email sent to {email} -- they must click the link before notifications start."}
 
 
@@ -128,6 +147,7 @@ def set_events(payload: EventsRequest, session=Depends(require_session)) -> dict
 
 class RemoveSubscriptionRequest(BaseModel):
     subscription_arn: str
+    email: str = ""
 
 
 @router.post("/remove")
@@ -136,21 +156,19 @@ def remove_subscription(payload: RemoveSubscriptionRequest, session=Depends(requ
         return {"removed": True}
     if not payload.subscription_arn:
         raise HTTPException(status_code=422, detail="No subscription specified.")
-    # SNS reports an unconfirmed subscriber's ARN as the literal string
-    # "PendingConfirmation" -- there is no ARN until the person clicks the
-    # link in their email, and no API to delete a subscription that does
-    # not have one. Posting that string to Unsubscribe raises
-    # InvalidParameterException, which surfaced as a bare 500 and the
-    # message "Remove failed." forever, with nothing saying why.
-    #
-    # AWS expires an unconfirmed subscription after three days on its own,
-    # so there is nothing to do but say so.
-    if not payload.subscription_arn.startswith("arn:"):
-        raise HTTPException(
-            status_code=422,
-            detail="That subscriber has not confirmed their email yet, so there is "
-                   "nothing to unsubscribe -- AWS has not issued a subscription for "
-                   "them. It expires on its own three days after the invitation.",
-        )
+    if payload.subscription_arn == 'PendingConfirmation':
+        if not payload.email.strip():
+            raise HTTPException(status_code=422, detail='Select the pending subscriber email.')
+        rows = _list_subscriptions()
+        row = next((r for r in rows if r['email'].lower() == payload.email.strip().lower()), None)
+        if row and row['confirmed']:
+            t2.sns.unsubscribe(SubscriptionArn=row['subscription_arn'])
+            return {'removed': True, 'message': 'Subscriber removed.'}
+        if not record_store.enabled():
+            raise HTTPException(status_code=400, detail='Removing pending entries requires SQL settings storage.')
+        record_store.Table(pull_control.TABLE_NAME).put_item(Item=_pending_key(payload.email))
+        return {'removed': True, 'message': 'Pending entry removed from this list. AWS cannot cancel an unconfirmed invitation. The email link remains valid until it expires; if confirmed, the subscriber will appear again so you can unsubscribe them.'}
+    if not payload.subscription_arn.startswith('arn:'):
+        raise HTTPException(status_code=422, detail='Invalid subscription identifier.')
     t2.sns.unsubscribe(SubscriptionArn=payload.subscription_arn)
     return {"removed": True}

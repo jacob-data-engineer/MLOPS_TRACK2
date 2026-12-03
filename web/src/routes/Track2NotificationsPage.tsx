@@ -110,10 +110,11 @@ export function Track2NotificationsPage() {
     }
   }
 
-  async function handleRemove(subscriptionArn: string) {
+  async function handleRemove(subscriptionArn: string, email: string) {
     setError(null);
     try {
-      await removeTrack2Notification(subscriptionArn);
+      const result = await removeTrack2Notification(subscriptionArn, email);
+      setMessage(result.message ?? "Subscriber removed.");
       load();
     } catch (err) {
       setError(err instanceof ApiError ? err.detail : "Remove failed.");
@@ -199,24 +200,15 @@ export function Track2NotificationsPage() {
                       <Badge tone={s.confirmed ? "confirmed" : "pending"} label={s.confirmed ? "confirmed" : "pending confirmation"} />
                       {saving === s.email && <Loader2 size={13} className="animate-spin text-ink-muted" />}
                     </div>
-                    {s.confirmed ? (
+                    {(
                       <button
                         type="button"
-                        onClick={() => handleRemove(s.subscription_arn)}
+                        onClick={() => handleRemove(s.subscription_arn, s.email)}
                         className="flex items-center gap-1.5 rounded-sm border border-black/15 px-2.5 py-1.5 text-xs font-medium text-ink-secondary hover:bg-black/[0.04]"
                       >
                         <Trash2 size={13} />
-                        Remove
+                        Remove subscriber
                       </button>
-                    ) : (
-                      /* There is nothing to remove until they confirm: AWS has
-                         not issued a subscription ARN yet, and offers no way to
-                         delete one that does not exist. Showing the button
-                         anyway meant a click, a 500, and "Remove failed."
-                         with no explanation -- every time, forever. */
-                      <span className="text-xs text-ink-muted">
-                        expires on its own in 3 days
-                      </span>
                     )}
                   </div>
                   <div className="mt-2 border-t border-hairline pt-2">

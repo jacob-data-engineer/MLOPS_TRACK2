@@ -150,3 +150,27 @@ def test_remove_deleted_row_is_idempotent(monkeypatch):
         def unsubscribe(self, **kwargs):pytest.fail('Deleted marker is not an SNS ARN')
     monkeypatch.setattr(tn.t2,'sns',Client())
     assert tn.remove_subscription(tn.RemoveSubscriptionRequest(subscription_arn='Deleted'))=={'removed':True}
+
+
+def test_pending_remove_is_explicitly_list_only_and_persisted(monkeypatch):
+    items={}
+    class Table:
+        def put_item(self,Item):items.update(Item)
+    monkeypatch.setattr(tn.record_store,'enabled',lambda:True)
+    monkeypatch.setattr(tn.record_store,'Table',lambda name:Table())
+    monkeypatch.setattr(tn.t2,'reviewer_notifications_topic_arn',lambda:'topic')
+    monkeypatch.setattr(tn,'_list_subscriptions',lambda:[{'email':'pending@example.com','confirmed':False}])
+    out=tn.remove_subscription(tn.RemoveSubscriptionRequest(subscription_arn='PendingConfirmation',email='pending@example.com'))
+    assert out['removed'] and 'cannot cancel' in out['message']
+    assert items['kind']=='dismissed_notification_invitation'
+    assert 'pending@example.com' not in items['sort']
+
+
+def test_pending_that_confirmed_before_remove_is_unsubscribed(monkeypatch):
+    calls=[]
+    class Client:
+        def unsubscribe(self,**kw):calls.append(kw)
+    monkeypatch.setattr(tn.t2,'sns',Client())
+    monkeypatch.setattr(tn,'_list_subscriptions',lambda:[{'email':'pending@example.com','confirmed':True,'subscription_arn':'arn:actual'}])
+    tn.remove_subscription(tn.RemoveSubscriptionRequest(subscription_arn='PendingConfirmation',email='pending@example.com'))
+    assert calls==[{'SubscriptionArn':'arn:actual'}]
