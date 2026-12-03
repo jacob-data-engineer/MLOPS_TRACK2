@@ -12,7 +12,6 @@ import {
   previewTrack2WeekPurge,
   purgeTrack2Weeks,
   type Track2WeekPurgePreview,
-  getTrack2SettingsFiles,
   listTrack2Folders,
   purgeTrack2Week,
   getTrack2CurrentRun,
@@ -30,7 +29,6 @@ import {
   type Track2PendingSummary,
   type Track2PullRunState,
   type Track2PullStatus,
-  type Track2SettingsFile,
 } from "../lib/api";
 import { markPending } from "../lib/pendingChanges";
 import { Card } from "./Card";
@@ -332,11 +330,6 @@ export function Track2PullControlPanel({
   const [grew, setGrew] = useState<Record<string, number>>({});
   const [watching, setWatching] = useState(true);
   const [checkedAt, setCheckedAt] = useState("");
-  // Which configuration the weeks table is showing. "" is what is typed
-  // in this card; a name is a saved file being LOOKED AT -- nothing is
-  // applied by choosing one, so browsing another dataset cannot re-point
-  // the next pull.
-  const [viewing, setViewing] = useState("");
   const [showAllWeeks, setShowAllWeeks] = useState(false);
   // True while the table is dated by settings that have not been applied.
   const [previewingWeeks, setPreviewingWeeks] = useState(false);
@@ -351,7 +344,6 @@ export function Track2PullControlPanel({
   // the server now refuses unless the number sent back matches what
   // it re-counts, so a guess would only ever be a 409.
   const [purgeCount, setPurgeCount] = useState<number | null>(null);
-  const [settingsFiles, setSettingsFiles] = useState<Track2SettingsFile[]>([]);
   // The sweep that is running, polled while it runs. Held rather than
   // awaited: a pull over a few thousand files is minutes, and a request
   // that blocks for minutes can neither show progress nor be stopped.
@@ -458,18 +450,12 @@ export function Track2PullControlPanel({
   }, []);
 
   /** Reload the weeks keeping whatever is currently typed in view. */
-  /** What the weeks table should be showing right now.
-   *
-   * A saved file wins outright: sending the typed values alongside it
-   * would half-override the file being viewed and show a configuration
-   * that exists nowhere. */
-  const weekView = useCallback(() => (viewing
-    ? { settings: viewing }
-    : {
-        weekLengthDays: weekDays,
-        weekCutoff: anchorToIso(anchorText),
-        weekPrefix: weekPrefix,
-      }), [viewing, weekDays, anchorText, weekPrefix]);
+  // Always preview the settings in this card.
+  const weekView = useCallback(() => ({
+    weekLengthDays: weekDays,
+    weekCutoff: anchorToIso(anchorText),
+    weekPrefix,
+  }), [weekDays, anchorText, weekPrefix]);
 
   const refreshWeeks = useCallback(() => loadWeeks(weekView()),
                                    [loadWeeks, weekView]);
@@ -483,18 +469,6 @@ export function Track2PullControlPanel({
     }
   }, []);
 
-  const loadSettings = useCallback(async () => {
-    try {
-      const got = await getTrack2SettingsFiles();
-      // Only the names, for the weeks preview's "viewing" list. Saving,
-      // loading and deleting moved to the Retention card, which writes
-      // one file for every card rather than one for this.
-      setSettingsFiles(got.files);
-    } catch {
-      setSettingsFiles([]);
-    }
-  }, []);
-
   useEffect(() => {
     if (!open) return;
     void load();
@@ -505,9 +479,8 @@ export function Track2PullControlPanel({
     // overrides and so gets the SAVED prefix back -- sometimes landed
     // last. That is why the table said week_1 while every other line in
     // the card said meow_1.
-    void loadSettings();
     getTrack2Buckets().then((r) => setBuckets(r.buckets)).catch(() => undefined);
-  }, [open, load, loadSettings, loadPending]);
+  }, [open, load, loadPending]);
 
   // Re-date the weeks as the length or the cut-off is edited, so the
   // table answers "what would this do" while it is being chosen rather
@@ -755,7 +728,6 @@ export function Track2PullControlPanel({
   // whole pull config because somebody ticked "show all weeks".
   usePageSave("Track2PullControlPanel", async () => {
     if (!loadedConfig) throw new Error("Pull settings have not loaded.");
-    if (viewing) return;
       await saveTrack2PullConfig({ pull_control_view: { watching, show_all_weeks: showAllWeeks } })
         ;
 
@@ -1208,21 +1180,6 @@ export function Track2PullControlPanel({
                 </span>
               </p>
               <div className="flex items-center gap-2">
-                {/* Viewing another dataset is read-only. The live pull
-                    keeps whatever is applied, which is why this says
-                    "viewing" and not "load". */}
-                <label className="flex items-center gap-1 text-xs text-ink-muted">
-                  viewing
-                  <select
-                    className="rounded-md border border-black/15 bg-page px-2 py-1 text-xs"
-                    value={viewing}
-                    onChange={(e) => setViewing(e.target.value)}>
-                    <option value="">this card</option>
-                    {settingsFiles.map((file) => (
-                      <option key={file.name} value={file.name}>{file.name}</option>
-                    ))}
-                  </select>
-                </label>
                 <label className="flex items-center gap-1 text-xs text-ink-muted">
                   <input type="checkbox" checked={watching}
                          onChange={(e) => setWatching(e.target.checked)} />
@@ -1245,19 +1202,12 @@ export function Track2PullControlPanel({
               here without reloading the page.
               {checkedAt && <> Last looked {sgt(checkedAt)} SGT.</>}
             </p>
-            {viewing ? (
-              <p className="mb-1.5 text-xs text-accent">
-                Showing the folders of <span className="tabular">{viewing}</span>.
-                Nothing here is applied -- the live pull still uses whatever is
-                saved, and the fields above are unchanged.
-              </p>
-            ) : (
               <p className="mb-1.5 text-xs text-ink-muted">
                 Showing this card&apos;s settings, prefix{" "}
                 <span className="tabular text-ink-secondary">{weekPrefix}</span>
                 {dirty && " (saving...)"}.
               </p>
-            )}
+
 
             {forecast === null ? (
               <p className="text-xs text-ink-muted">Reading...</p>
